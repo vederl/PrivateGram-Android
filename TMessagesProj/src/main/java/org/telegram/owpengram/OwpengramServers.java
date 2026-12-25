@@ -2,6 +2,7 @@ package org.telegram.owpengram;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.provider.Settings;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -16,6 +17,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.ConnectionsManager;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.LoginActivity;
 
@@ -62,7 +64,7 @@ public class OwpengramServers {
         customServersChangedListeners.remove(listener);
     }
 
-    private static final String DEFAULT_HOST = "2.26.123.1";
+    private static final String DEFAULT_HOST = "91.217.81.141";
     private static final int    DEFAULT_PORT = 2398;
 
     // PrivateGram server RSA key.
@@ -518,6 +520,69 @@ public class OwpengramServers {
     }
 
     // --- Account limits (mirrors desktop: premium cap is Telegram-only) ---
+
+    /**
+     * Stable device identifier (16 hex chars derived from ANDROID_ID or persisted fallback)
+     * used for anti-twink single-free-account enforcement on the PrivateGram server.
+     */
+    public static String getDeviceFingerprint() {
+        try {
+            SharedPreferences prefs = getPrefs();
+            String cached = prefs.getString("pg_device_fp", "");
+            if (!TextUtils.isEmpty(cached)) {
+                return cached;
+            }
+            String raw = "";
+            if (ApplicationLoader.applicationContext != null) {
+                raw = Settings.Secure.getString(
+                    ApplicationLoader.applicationContext.getContentResolver(),
+                    Settings.Secure.ANDROID_ID
+                );
+            }
+            if (TextUtils.isEmpty(raw)) {
+                raw = UUID.randomUUID().toString();
+            }
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest(("pg:" + raw).getBytes("UTF-8"));
+            final char[] hex = "0123456789abcdef".toCharArray();
+            StringBuilder sb = new StringBuilder(16);
+            for (int i = 0; i < 8; i++) {
+                int v = hash[i] & 0xFF;
+                sb.append(hex[v >>> 4]).append(hex[v & 0x0F]);
+            }
+            String fp = sb.toString();
+            prefs.edit().putString("pg_device_fp", fp).apply();
+            return fp;
+        } catch (Throwable e) {
+            FileLog.e(e);
+            return "";
+        }
+    }
+
+    /**
+     * Checks whether the device may add another account (free = 1, Premium = 5).
+     * Shows a payment-placeholder dialog when the limit is reached.
+     */
+    public static boolean canAddMoreAccounts(BaseFragment fragment) {
+        int active = UserConfig.getActivatedAccountsCount();
+        int limit = UserConfig.getMaxAccountCount();
+        if (active < limit) {
+            return true;
+        }
+        if (fragment != null && fragment.getParentActivity() != null) {
+            AlertDialog.Builder builder = new AlertDialog.Builder(fragment.getParentActivity(), fragment.getResourceProvider());
+            builder.setTitle("Доступен 1 аккаунт");
+            builder.setMessage(
+                "На одном устройстве бесплатно доступен 1 аккаунт.\n\n" +
+                "Покупка дополнительного слота и анонимных номеров +888 появится сразу после подключения оплаты. Пока установлена заглушка — при необходимости обратитесь к @vederl."
+            );
+            builder.setPositiveButton("Понятно", null);
+            builder.setNeutralButton("Написать @vederl", (d, w) -> {
+                MessagesController.getInstance(fragment.getCurrentAccount()).openByUserName("vederl", fragment, 1);
+            });
+            fragment.showDialog(builder.create());
+        }
+        return false;
+    }
 
     /** First unused account slot (any server), or -1 if all slots are taken. */
     public static int firstFreeAccountSlot() {

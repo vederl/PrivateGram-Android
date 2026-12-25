@@ -131,7 +131,7 @@ public class UserConfig extends BaseController {
     }
 
     public static int getMaxAccountCount() {
-        return hasPremiumOnAccounts() ? 5 : 3;
+        return hasPremiumOnAccounts() ? 5 : 1;
     }
 
     public int getNewMessageId() {

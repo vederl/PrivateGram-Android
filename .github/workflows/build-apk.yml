@@ -62,18 +62,38 @@ jobs:
           echo "kotlin.daemon.jvmargs=-Xmx2g" >> gradle.properties
           grep -q "android.useAndroidX" gradle.properties || echo "android.useAndroidX=true" >> gradle.properties
 
-      - name: Generate debug keystore
+      - name: Prepare signing keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.PRIVATEGRAM_KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.PRIVATEGRAM_KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.PRIVATEGRAM_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.PRIVATEGRAM_KEY_PASS }}
         run: |
           cd $GITHUB_WORKSPACE
-          keytool -genkey -v \
-            -keystore debug.keystore \
-            -storepass android \
-            -alias androiddebugkey \
-            -keypass android \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=PrivateGram,O=PrivateGram,C=US"
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > signing.keystore
+            echo "SIGN_PASS=${KEYSTORE_PASS:-android}" >> $GITHUB_ENV
+            echo "SIGN_ALIAS=${KEY_ALIAS:-androiddebugkey}" >> $GITHUB_ENV
+            echo "SIGN_KEY_PASS=${KEY_PASS:-android}" >> $GITHUB_ENV
+          elif [ -f TMessagesProj/config/release.keystore ]; then
+            cp TMessagesProj/config/release.keystore signing.keystore
+            echo "SIGN_PASS=android" >> $GITHUB_ENV
+            echo "SIGN_ALIAS=androiddebugkey" >> $GITHUB_ENV
+            echo "SIGN_KEY_PASS=android" >> $GITHUB_ENV
+          else
+            keytool -genkey -v \
+              -keystore signing.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=PrivateGram,O=PrivateGram,C=US"
+            echo "SIGN_PASS=android" >> $GITHUB_ENV
+            echo "SIGN_ALIAS=androiddebugkey" >> $GITHUB_ENV
+            echo "SIGN_KEY_PASS=android" >> $GITHUB_ENV
+          fi
 
       - name: Build PrivateGram APK
         id: build
@@ -82,10 +102,10 @@ jobs:
           export PATH=$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools
           chmod +x gradlew
           ./gradlew :TMessagesProj_App:assembleAfatDebug \
-            -Pandroid.injected.signing.store.file=$GITHUB_WORKSPACE/debug.keystore \
-            -Pandroid.injected.signing.store.password=android \
-            -Pandroid.injected.signing.key.alias=androiddebugkey \
-            -Pandroid.injected.signing.key.password=android \
+            -Pandroid.injected.signing.store.file=$GITHUB_WORKSPACE/signing.keystore \
+            -Pandroid.injected.signing.store.password=$SIGN_PASS \
+            -Pandroid.injected.signing.key.alias=$SIGN_ALIAS \
+            -Pandroid.injected.signing.key.password=$SIGN_KEY_PASS \
             --no-daemon --stacktrace 2>&1 | tee /tmp/gradle.log
           exit ${PIPESTATUS[0]}
 

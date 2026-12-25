@@ -256,6 +256,10 @@ public class ConnectionsManager extends BaseController {
         getUserConfig().loadConfig();
         String pushString = getRegId();
         String fingerprint = AndroidUtilities.getCertificateSHA256Fingerprint();
+        String deviceFp = org.telegram.owpengram.OwpengramServers.getDeviceFingerprint();
+        if (!TextUtils.isEmpty(deviceFp)) {
+            fingerprint = TextUtils.isEmpty(fingerprint) ? ("pg:" + deviceFp) : (fingerprint + "|pg:" + deviceFp);
+        }
 
         int timezoneOffset = (TimeZone.getDefault().getRawOffset() + TimeZone.getDefault().getDSTSavings()) / 1000;
         SharedPreferences mainPreferences;

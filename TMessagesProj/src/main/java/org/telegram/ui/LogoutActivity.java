@@ -124,8 +124,9 @@ public class LogoutActivity extends BaseFragment {
         listView.setAdapter(listAdapter);
         listView.setOnItemClickListener((view, position, x, y) -> {
             if (position == addAccountRow) {
-                // Any account (custom server) may use any free slot; the premium cap
-                // is enforced per-server (Telegram only) in ServerSelectFragment.
+                if (!org.telegram.owpengram.OwpengramServers.canAddMoreAccounts(this)) {
+                    return;
+                }
                 int availableAccount = org.telegram.owpengram.OwpengramServers.firstFreeAccountSlot();
                 if (availableAccount >= 0) {
                     presentFragment(org.telegram.owpengram.OwpengramServers.createLoginFragmentForAccount(availableAccount));

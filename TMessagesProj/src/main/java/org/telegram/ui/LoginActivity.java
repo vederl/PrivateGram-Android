@@ -8505,6 +8505,8 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                         needShowAlert(getString(R.string.RestorePasswordNoEmailTitle), getString("InvalidFirstName", R.string.InvalidFirstName));
                     } else if (error.text.contains("LASTNAME_INVALID")) {
                         needShowAlert(getString(R.string.RestorePasswordNoEmailTitle), getString("InvalidLastName", R.string.InvalidLastName));
+                    } else if (error.text.contains("DEVICE_ACCOUNT_LIMIT_REACHED")) {
+                        needShowAlert("Доступен 1 аккаунт", "На этом устройстве уже зарегистрирован бесплатный аккаунт.\n\nПокупка дополнительного слота и номеров +888 откроется после подключения оплаты (пока заглушка). При необходимости обратитесь к @vederl.");
                     } else {
                         needShowAlert(getString(R.string.RestorePasswordNoEmailTitle), error.text);
                     }

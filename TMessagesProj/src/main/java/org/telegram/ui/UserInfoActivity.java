@@ -489,6 +489,9 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
     @Override
     protected void onClick(UItem item, View view, int position, float x, float y) {
         if (item.id == BUTTON_ADD_ACCOUNT) {
+            if (!org.telegram.owpengram.OwpengramServers.canAddMoreAccounts(this)) {
+                return;
+            }
             // Any account (custom server) may use any free slot; the premium cap is
             // enforced per-server (Telegram only) in ServerSelectFragment.
             int availableAccount = org.telegram.owpengram.OwpengramServers.firstFreeAccountSlot();
