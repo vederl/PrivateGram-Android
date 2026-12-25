@@ -396,6 +396,9 @@ class BasePlugin:
         сырое = self._м.get(key, None)
         if сырое is None:
             return default
+        переключатели = self.__dict__.get("_переключатели", ())
+        if key in переключатели and not isinstance(default, bool):
+            return str(сырое) in ("1", "true", "True")
         варианты = self.__dict__.get("_выборы", {}).get(key)
         if варианты is not None and not str(сырое).lstrip("-").isdigit():
             # выбор у нас хранится строкой варианта, у них номером

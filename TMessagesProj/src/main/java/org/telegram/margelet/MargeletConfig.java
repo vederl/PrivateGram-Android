@@ -31,7 +31,7 @@ public class MargeletConfig {
     }
 
     public static void setPluginsEnabled(boolean enabled) {
-        prefs().edit().putBoolean("plugins_enabled", enabled).apply();
+        prefs().edit().putBoolean("plugins_enabled", enabled).commit();
     }
 
     public static boolean pluginEnabled(String id) {
@@ -41,7 +41,7 @@ public class MargeletConfig {
 
     public static void setPluginEnabled(String id, boolean enabled) {
         if (id == null) return;
-        prefs().edit().putBoolean("plugin_enabled_" + id, enabled).apply();
+        prefs().edit().putBoolean("plugin_enabled_" + id, enabled).commit();
     }
 
     public static boolean claimExamplePlugin() {
@@ -49,7 +49,7 @@ public class MargeletConfig {
         if (p.getBoolean("example_plugin_claimed", false)) {
             return false;
         }
-        p.edit().putBoolean("example_plugin_claimed", true).apply();
+        p.edit().putBoolean("example_plugin_claimed", true).commit();
         return true;
     }
 

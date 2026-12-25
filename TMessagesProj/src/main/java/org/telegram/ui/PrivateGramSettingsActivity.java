@@ -12,6 +12,7 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.MenuDrawable;
+import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.Components.UniversalFragment;
@@ -34,6 +35,7 @@ public class PrivateGramSettingsActivity extends UniversalFragment {
     private static final int ID_PROFILE_COLOR = 7;
     private static final int ID_UI_STYLE = 8;
     private static final int ID_MUSIC_PLAYER = 9;
+    private static final int ID_MAWGRAM_THEME = 10;
     private static final int ID_SUPPORT = 5;
     private static final int ID_CHANNEL = 6;
 
@@ -87,6 +89,7 @@ public class PrivateGramSettingsActivity extends UniversalFragment {
         items.add(UItem.asHeader("Плагины и интерфейс"));
         items.add(SettingsActivity.SettingCell.Factory.of(ID_PLUGINS, 0xFFF09F1B, 0xFFE18A11, R.drawable.settings_features, "Плагины (.plugin)", "Установить и управлять"));
         items.add(SettingsActivity.SettingCell.Factory.of(ID_UI_STYLE, 0xFF7E57C2, 0xFF5E35B1, R.drawable.margy_ic_palette, "Стиль интерфейса", uiModeTitle(getUiMode())));
+        items.add(SettingsActivity.SettingCell.Factory.of(ID_MAWGRAM_THEME, 0xFF2B6CB0, 0xFF1A4971, R.drawable.margy_ic_palette, "Тема MawGram (прозрачная)", currentMawGramThemeLabel()));
         items.add(SettingsActivity.SettingCell.Factory.of(ID_MUSIC_PLAYER, 0xFF009688, 0xFF00796B, R.drawable.margy_ic_library_music, "Музыкальный плеер", "Локальная музыка, плейлисты и текст"));
         items.add(SettingsActivity.SettingCell.Factory.of(ID_SNOW, 0xFF3095F5, 0xFF1D7CE0, R.drawable.settings_chat, "Снежинки в интерфейсе", PrivateGramPlugins.isSnowEnabled() ? "Вкл" : "Выкл"));
         items.add(SettingsActivity.SettingCell.Factory.of(ID_ICONS, 0xFF55CA47, 0xFF27B434, R.drawable.settings_account, "Иконка приложения", "AyuGram / PrivateGram"));
@@ -97,7 +100,7 @@ public class PrivateGramSettingsActivity extends UniversalFragment {
         items.add(UItem.asHeader("PrivateGram"));
         items.add(SettingsActivity.SettingCell.Factory.of(ID_SUPPORT, 0xFF1EA362, 0xFF0B8548, R.drawable.settings_ask, "Поддержка", "@vederl"));
         items.add(SettingsActivity.SettingCell.Factory.of(ID_CHANNEL, 0xFF3095F5, 0xFF1D7CE0, R.drawable.settings_channel, "Telegram канал", "@privategram_officiall"));
-        items.add(UItem.asShadow("PrivateGram v1.3 — плагины (.plugin / .pgplug), плеер и кастомизация"));
+        items.add(UItem.asShadow("PrivateGram v1.4 — FakeTLS без VPN, MawGram Glass, плагины, плеер и ИИ"));
     }
 
     @Override
@@ -110,6 +113,9 @@ public class PrivateGramSettingsActivity extends UniversalFragment {
                 break;
             case ID_UI_STYLE:
                 if (act != null) showUiModePicker(act);
+                break;
+            case ID_MAWGRAM_THEME:
+                if (act != null) showMawGramThemePicker(act);
                 break;
             case ID_MUSIC_PLAYER:
                 presentFragment(new MargyMusicActivity());
@@ -143,6 +149,35 @@ public class PrivateGramSettingsActivity extends UniversalFragment {
     @Override
     protected boolean onLongClick(UItem item, View view, int position, float x, float y) {
         return false;
+    }
+
+    private static String currentMawGramThemeLabel() {
+        Theme.ThemeInfo cur = Theme.getCurrentTheme();
+        if (cur != null && ("MawGram Glass".equals(cur.name) || "MawGram Clear".equals(cur.name))) {
+            return cur.name;
+        }
+        return "Включить стекло";
+    }
+
+    private void showMawGramThemePicker(Activity act) {
+        String[] options = new String[]{
+                "MawGram Glass (Тёмная прозрачная)",
+                "MawGram Clear (Светлая прозрачная)"
+        };
+        AlertDialog.Builder b = new AlertDialog.Builder(act);
+        b.setTitle("Тема MawGram");
+        b.setItems(options, (d, which) -> {
+            String key = which == 0 ? "MawGram Glass" : "MawGram Clear";
+            Theme.ThemeInfo info = Theme.getTheme(key);
+            if (info != null) {
+                Theme.applyTheme(info, which == 0);
+                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
+                Toast.makeText(act, "Применена тема: " + key, Toast.LENGTH_SHORT).show();
+                if (lastAdapter != null) lastAdapter.update(true);
+            }
+        });
+        b.setNegativeButton(LocaleController.getString(R.string.Close), null);
+        b.show();
     }
 
     private void showUiModePicker(Activity act) {

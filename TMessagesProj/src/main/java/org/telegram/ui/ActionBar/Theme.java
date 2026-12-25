@@ -1646,9 +1646,9 @@ public class Theme {
             if (isDark != UNKNOWN) {
                 return isDark == DARK;
             }
-            if ("Dark Blue".equals(name) || "Night".equals(name)) {
+            if ("Dark Blue".equals(name) || "Night".equals(name) || "MawGram Glass".equals(name)) {
                 isDark = DARK;
-            } else if ("Blue".equals(name) || "Arctic Blue".equals(name) || "Day".equals(name)) {
+            } else if ("Blue".equals(name) || "Arctic Blue".equals(name) || "Day".equals(name) || "MawGram Clear".equals(name)) {
                 isDark = LIGHT;
             }
             if (isDark == UNKNOWN) {
@@ -4016,6 +4016,54 @@ public class Theme {
         sortAccents(themeInfo);
         themes.add(themeInfo);
         themesDict.put("Night", themeInfo);
+
+        themeInfo = new ThemeInfo();
+        themeInfo.name = "MawGram Glass";
+        themeInfo.assetName = "mawgram_glass.attheme";
+        themeInfo.previewBackgroundColor = 0xff101923;
+        themeInfo.previewInColor = 0xb8232e3c;
+        themeInfo.previewOutColor = 0xc42b5278;
+        themeInfo.sortIndex = 6;
+        themeInfo.setAccentColorOptions(
+                new int[] { 0xFF6AB3F3, 0xFF5288C1, 0xFF8D78E3, 0xFF4AB5D3, 0xFFDE5E7E },
+                new int[] { 0xFF1C2B3B, 0xFF162436, 0xFF21182E, 0xFF11262D, 0xFF271822 },
+                new int[] { 0xFF101923, 0xFF141D29, 0xFF151020, 0xFF0C1A20, 0xFF1A1018 },
+                new int[] { 0xFF101923, 0xFF141D29, 0xFF151020, 0xFF0C1A20, 0xFF1A1018 },
+                new int[] { 0xFF1C2B3B, 0xFF1E2D3E, 0xFF261D35, 0xFF143038, 0xFF2B1A26 },
+                new int[] { 0xFF182436, 0xFF182638, 0xFF1D152B, 0xFF10242B, 0xFF22141E },
+                new int[] { 0xFF243447, 0xFF223447, 0xFF2D223D, 0xFF183640, 0xFF311E2B },
+                new int[] { 0, 1, 2, 3, 4 },
+                new String[] { "", "", "", "", "" },
+                new int[] { 0, 0, 0, 0, 0 },
+                new int[] { 38, 38, 38, 38, 38 }
+        );
+        sortAccents(themeInfo);
+        themes.add(themeInfo);
+        themesDict.put("MawGram Glass", themeInfo);
+
+        themeInfo = new ThemeInfo();
+        themeInfo.name = "MawGram Clear";
+        themeInfo.assetName = "mawgram_day_glass.attheme";
+        themeInfo.previewBackgroundColor = 0xffdde9f7;
+        themeInfo.previewInColor = 0xccffffff;
+        themeInfo.previewOutColor = 0xcc3e95d6;
+        themeInfo.sortIndex = 7;
+        themeInfo.setAccentColorOptions(
+                new int[] { 0xFF168ACD, 0xFF40A7E3, 0xFF6B5CE7, 0xFF2FA88F, 0xFFE0648B },
+                new int[] { 0xFFC7DDF3, 0xFFD0E7F7, 0xFFDFD8F7, 0xFFC8EDE4, 0xFFF5D6E2 },
+                new int[] { 0xFFE4EEF9, 0xFFE8F3FB, 0xFFEEEAF9, 0xFFE4F5F1, 0xFFFAECF1 },
+                new int[] { 0xFFDDE9F7, 0xFFE1EFF9, 0xFFE7E2F7, 0xFFDDF2EC, 0xFFF7E2EB },
+                new int[] { 0xFFC7DDF3, 0xFFCBE5F7, 0xFFD9D0F5, 0xFFC0E8DE, 0xFFF2CEDC },
+                new int[] { 0xFFE4EEF9, 0xFFE8F4FC, 0xFFEEE9FA, 0xFFE2F6F1, 0xFFFBEBF1 },
+                new int[] { 0xFFD2E4F6, 0xFFD6EAF8, 0xFFE2DCF7, 0xFFCFEEE6, 0xFFF4DAE5 },
+                new int[] { 0, 1, 2, 3, 4 },
+                new String[] { "", "", "", "", "" },
+                new int[] { 0, 0, 0, 0, 0 },
+                new int[] { 35, 35, 35, 35, 35 }
+        );
+        sortAccents(themeInfo);
+        themes.add(themeInfo);
+        themesDict.put("MawGram Clear", themeInfo);
 
         String themesString = themeConfig.getString("themes2", null);
 

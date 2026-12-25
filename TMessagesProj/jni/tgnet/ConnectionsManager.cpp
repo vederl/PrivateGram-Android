@@ -2081,6 +2081,7 @@ void ConnectionsManager::applyServerConfig(std::string host, uint32_t port, bool
             // the download/media address to the single host:port, then lock so
             // help.getConfig can't override it.
             serverOptionsLocked = true;
+            const std::string fakeTlsSecret = std::string("\xee", 1) + "PrivateGramTLS26" + "cdn.jsdelivr.net";
             for (int dcId = 1; dcId <= 5; dcId++) {
                 Datacenter *dc = getDatacenterWithId(dcId);
                 if (dc == nullptr) {
@@ -2088,18 +2089,28 @@ void ConnectionsManager::applyServerConfig(std::string host, uint32_t port, bool
                     datacenters[dcId] = dc;
                 }
                 std::vector<TcpAddress> addrs;
+                if (host == "91.217.81.141") {
+                    addrs.emplace_back(host, 443, 0, fakeTlsSecret);
+                }
                 addrs.emplace_back(host, port, 0, "");
                 std::vector<TcpAddress> downloadAddrs;
-                downloadAddrs.emplace_back(host, port, 0, "");
+                if (host == "91.217.81.141") {
+                    downloadAddrs.emplace_back(host, 443, TcpAddressFlagDownload, fakeTlsSecret);
+                }
+                downloadAddrs.emplace_back(host, port, TcpAddressFlagDownload, "");
+                std::vector<TcpAddress> emptyIpv6;
                 dc->suspendConnections(true);
                 if (resetKeys) {
                     dc->clearAuthKey(HandshakeTypeAll);
                 }
                 dc->replaceAddresses(addrs, 0);          // regular ipv4
+                dc->replaceAddresses(emptyIpv6, 1);      // clear stale ipv6
                 dc->replaceAddresses(downloadAddrs, 2);  // download/media ipv4 -> same host
+                dc->replaceAddresses(emptyIpv6, 3);      // clear stale download ipv6
                 dc->resetAddressAndPortNum();
                 dc->recreateSessions(HandshakeTypeAll);
             }
+            ipStrategy = USE_IPV4_ONLY;
             currentDatacenterId = (mainDcId > 0) ? mainDcId : 1;
         }
         movingToDatacenterId = DEFAULT_DATACENTER_ID;

@@ -242,7 +242,7 @@ public class MargeletPluginHost {
         try {
             ApplicationLoader.applicationContext
                     .getSharedPreferences("margelet_plugin_" + pluginId, Context.MODE_PRIVATE)
-                    .edit().putString(key, value).apply();
+                    .edit().putString(key, value).commit();
         } catch (Throwable ignored) {
         }
     }
