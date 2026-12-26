@@ -407,7 +407,7 @@ void Datacenter::nextAddressOrPort(uint32_t flags) {
     bool tryNextPort = true;
     if ((flags & TcpAddressFlagStatic) == 0 && currentAddressNum < addresses->size()) {
         TcpAddress *currentAddress = &((*addresses)[currentAddressNum]);
-        tryNextPort = (currentAddress->flags & TcpAddressFlagStatic) == 0;
+        tryNextPort = (currentAddress->flags & TcpAddressFlagStatic) == 0 && currentAddress->secret.empty();
     }
     if (tryNextPort && currentPortNum + 1 < 4) {
         currentPortNum++;

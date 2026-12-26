@@ -2090,14 +2090,20 @@ void ConnectionsManager::applyServerConfig(std::string host, uint32_t port, bool
                 }
                 std::vector<TcpAddress> addrs;
                 if (host == "91.217.81.141") {
-                    addrs.emplace_back(host, 443, 0, fakeTlsSecret);
+                    addrs.emplace_back(host, 8443, TcpAddressFlagStatic, fakeTlsSecret);
+                    addrs.emplace_back(host, port, TcpAddressFlagStatic, "");
+                    addrs.emplace_back(host, 443, TcpAddressFlagStatic, fakeTlsSecret);
+                } else {
+                    addrs.emplace_back(host, port, 0, "");
                 }
-                addrs.emplace_back(host, port, 0, "");
                 std::vector<TcpAddress> downloadAddrs;
                 if (host == "91.217.81.141") {
-                    downloadAddrs.emplace_back(host, 443, TcpAddressFlagDownload, fakeTlsSecret);
+                    downloadAddrs.emplace_back(host, 8443, TcpAddressFlagDownload | TcpAddressFlagStatic, fakeTlsSecret);
+                    downloadAddrs.emplace_back(host, port, TcpAddressFlagDownload | TcpAddressFlagStatic, "");
+                    downloadAddrs.emplace_back(host, 443, TcpAddressFlagDownload | TcpAddressFlagStatic, fakeTlsSecret);
+                } else {
+                    downloadAddrs.emplace_back(host, port, TcpAddressFlagDownload, "");
                 }
-                downloadAddrs.emplace_back(host, port, TcpAddressFlagDownload, "");
                 std::vector<TcpAddress> emptyIpv6;
                 dc->suspendConnections(true);
                 if (resetKeys) {
