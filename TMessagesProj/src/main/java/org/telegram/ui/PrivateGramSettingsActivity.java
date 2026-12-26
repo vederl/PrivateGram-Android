@@ -36,6 +36,7 @@ public class PrivateGramSettingsActivity extends UniversalFragment {
     private static final int ID_UI_STYLE = 8;
     private static final int ID_MUSIC_PLAYER = 9;
     private static final int ID_MAWGRAM_THEME = 10;
+    private static final int ID_CHECK_UPDATE = 11;
     private static final int ID_SUPPORT = 5;
     private static final int ID_CHANNEL = 6;
 
@@ -98,6 +99,7 @@ public class PrivateGramSettingsActivity extends UniversalFragment {
 
         items.add(UItem.asShadow(null));
         items.add(UItem.asHeader("PrivateGram"));
+        items.add(SettingsActivity.SettingCell.Factory.of(ID_CHECK_UPDATE, 0xFF3095F5, 0xFF1D7CE0, R.drawable.msg_download, "Проверить обновление", "Текущая версия v1.4"));
         items.add(SettingsActivity.SettingCell.Factory.of(ID_SUPPORT, 0xFF1EA362, 0xFF0B8548, R.drawable.settings_ask, "Поддержка", "@vederl"));
         items.add(SettingsActivity.SettingCell.Factory.of(ID_CHANNEL, 0xFF3095F5, 0xFF1D7CE0, R.drawable.settings_channel, "Telegram канал", "@privategram_officiall"));
         items.add(UItem.asShadow("PrivateGram v1.4 — FakeTLS без VPN, MawGram Glass, плагины, плеер и ИИ"));
@@ -116,6 +118,12 @@ public class PrivateGramSettingsActivity extends UniversalFragment {
                 break;
             case ID_MAWGRAM_THEME:
                 if (act != null) showMawGramThemePicker(act);
+                break;
+            case ID_CHECK_UPDATE:
+                if (act != null) {
+                    Toast.makeText(act, "Проверка обновлений...", Toast.LENGTH_SHORT).show();
+                    PrivateGramUpdater.check(act, true);
+                }
                 break;
             case ID_MUSIC_PLAYER:
                 presentFragment(new MargyMusicActivity());

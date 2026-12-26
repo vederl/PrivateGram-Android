@@ -31,8 +31,13 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.LayoutHelper;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
@@ -103,6 +108,12 @@ public final class PrivateGramUpdater {
                                 }
                             });
                         }
+                    } else if (force) {
+                        AndroidUtilities.runOnUIThread(() -> {
+                            if (!activity.isFinishing()) {
+                                android.widget.Toast.makeText(activity, "У вас установлена последняя версия PrivateGram", android.widget.Toast.LENGTH_SHORT).show();
+                            }
+                        });
                     }
                 }
             } catch (Throwable e) {
@@ -149,7 +160,7 @@ public final class PrivateGramUpdater {
         AlertDialog.Builder builder = new AlertDialog.Builder(activity);
         builder.setTitle("Обновление PrivateGram " + versionName);
         builder.setMessage(notes);
-        builder.setPositiveButton("Скачать обновление", (d, w) -> Browser.openUrl(activity, url));
+        builder.setPositiveButton("Обновить", (d, w) -> downloadAndInstall(activity, versionName, url));
         builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
         builder.show();
     }
@@ -254,12 +265,125 @@ public final class PrivateGramUpdater {
         downloadBtn.setBackground(dlBg);
         downloadBtn.setOnClickListener(v -> {
             sheet.dismiss();
-            Browser.openUrl(activity, url);
+            downloadAndInstall(activity, versionName, url);
         });
         buttons.addView(downloadBtn, LayoutHelper.createLinear(0, 48, 1.4f, 8, 0, 0, 0));
 
         root.addView(buttons, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
         sheet.setCustomView(root);
         sheet.show();
+    }
+
+    private static void downloadAndInstall(Activity activity, String versionName, String apkUrl) {
+        if (activity == null || activity.isFinishing()) return;
+        final boolean[] cancelled = {false};
+        AlertDialog progressDialog = new AlertDialog(activity, AlertDialog.ALERT_TYPE_MESSAGE);
+        progressDialog.setTitle("Обновление PrivateGram " + versionName);
+        progressDialog.setMessage("Подготовка к загрузке...");
+        progressDialog.setCancelable(false);
+        progressDialog.setNegativeButton(LocaleController.getString(R.string.Cancel), (d, w) -> cancelled[0] = true);
+        progressDialog.show();
+
+        Utilities.globalQueue.postRunnable(() -> {
+            HttpURLConnection conn = null;
+            try {
+                File cacheDir = new File(activity.getFilesDir(), "cache");
+                if (!cacheDir.exists()) {
+                    cacheDir.mkdirs();
+                }
+                File tmpFile = new File(cacheDir, "PrivateGram_update.apk.part");
+                File apkFile = new File(cacheDir, "PrivateGram_update.apk");
+
+                String curUrl = apkUrl;
+                for (int redir = 0; redir < 6; redir++) {
+                    conn = (HttpURLConnection) new URL(curUrl).openConnection();
+                    conn.setInstanceFollowRedirects(false);
+                    conn.setConnectTimeout(15000);
+                    conn.setReadTimeout(30000);
+                    conn.setRequestProperty("User-Agent", "PrivateGram-Updater");
+                    int code = conn.getResponseCode();
+                    if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                        String loc = conn.getHeaderField("Location");
+                        conn.disconnect();
+                        if (TextUtils.isEmpty(loc)) {
+                            throw new IllegalStateException("Empty redirect");
+                        }
+                        curUrl = new URL(new URL(curUrl), loc).toString();
+                        continue;
+                    }
+                    break;
+                }
+                if (conn == null || conn.getResponseCode() != 200) {
+                    throw new IllegalStateException("HTTP " + (conn == null ? 0 : conn.getResponseCode()));
+                }
+
+                long total = conn.getContentLengthLong();
+                long downloaded = 0;
+                long lastUiUpdate = 0;
+                try (InputStream is = conn.getInputStream(); FileOutputStream fos = new FileOutputStream(tmpFile)) {
+                    byte[] buf = new byte[16384];
+                    int n;
+                    while ((n = is.read(buf)) > 0) {
+                        if (cancelled[0]) {
+                            tmpFile.delete();
+                            AndroidUtilities.runOnUIThread(progressDialog::dismiss);
+                            return;
+                        }
+                        fos.write(buf, 0, n);
+                        downloaded += n;
+                        long now = System.currentTimeMillis();
+                        if (now - lastUiUpdate > 250) {
+                            lastUiUpdate = now;
+                            final long dlSnap = downloaded;
+                            final long totSnap = total;
+                            AndroidUtilities.runOnUIThread(() -> {
+                                if (progressDialog.isShowing()) {
+                                    String msg;
+                                    if (totSnap > 0) {
+                                        int pct = (int) Math.min(100, (dlSnap * 100L) / totSnap);
+                                        msg = String.format(Locale.US, "Загрузка: %d%% (%.1f / %.1f МБ)", pct, dlSnap / 1048576f, totSnap / 1048576f);
+                                    } else {
+                                        msg = String.format(Locale.US, "Загрузка: %.1f МБ", dlSnap / 1048576f);
+                                    }
+                                    progressDialog.setMessage(msg);
+                                }
+                            });
+                        }
+                    }
+                }
+                if (apkFile.exists()) {
+                    apkFile.delete();
+                }
+                if (!tmpFile.renameTo(apkFile)) {
+                    throw new IllegalStateException("Rename failed");
+                }
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (progressDialog.isShowing()) {
+                        progressDialog.dismiss();
+                    }
+                    if (!activity.isFinishing()) {
+                        boolean opened = AndroidUtilities.openForView(apkFile, "PrivateGram.apk", "application/vnd.android.package-archive", activity, null, false);
+                        if (!opened) {
+                            Browser.openUrl(activity, apkUrl);
+                        }
+                    }
+                });
+            } catch (Throwable e) {
+                FileLog.e(e);
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (progressDialog.isShowing()) {
+                        progressDialog.dismiss();
+                    }
+                    if (!cancelled[0] && !activity.isFinishing()) {
+                        android.widget.Toast.makeText(activity, "Ошибка загрузки, открываю браузер...", android.widget.Toast.LENGTH_SHORT).show();
+                        Browser.openUrl(activity, apkUrl);
+                    }
+                });
+            } finally {
+                if (conn != null) {
+                    conn.disconnect();
+                }
+            }
+        });
     }
 }
