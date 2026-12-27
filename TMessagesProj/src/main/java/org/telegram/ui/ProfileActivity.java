@@ -44,6 +44,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
+import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -607,6 +608,15 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private final static int enable_no_forwards = 46;
     private final static int disable_no_forwards = 47;
     private final static int send_money = 48;
+    private final static int set_banner = 49;
+
+    private Bitmap profileBannerBitmap;
+    private long profileBannerUserId;
+    private final Paint profileBannerPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Paint profileBannerScrimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Matrix profileBannerMatrix = new Matrix();
+    private LinearGradient profileBannerScrim;
+    private int profileBannerScrimH = -1;
 
     private Rect rect = new Rect();
 
@@ -1340,10 +1350,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             final int color1 = color1Animated.set(this.color1);
             final int color2 = color2Animated.set(this.color2);
             if (actionsView != null) {
-                actionsView.setActionsColor(btnColor, hasColorById);
+                actionsView.setActionsColor(hasHeaderBanner() ? 0x40FFFFFF : btnColor, hasColorById || hasHeaderBanner());
             }
             if (musicView != null) {
-                musicView.setButtonColor(btnColor, hasColorById);
+                musicView.setButtonColor(hasHeaderBanner() ? 0x40FFFFFF : btnColor, hasColorById || hasHeaderBanner());
             }
 
             int gradientX = getWidth() / 2;
@@ -1376,6 +1386,35 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (progressToGradient > 0) {
                     backgroundPaint.setAlpha((int) (0xFF * progressToGradient));
                     canvas.drawRect(0, 0, getMeasuredWidth(), y1, backgroundPaint);
+                }
+                if (profileBannerBitmap != null && !profileBannerBitmap.isRecycled()) {
+                    float alphaScale = 1.0f - mediaHeaderAnimationProgress;
+                    int bannerAlpha = Math.max(0, Math.min(255, (int) (255 * alphaScale)));
+                    int w = getMeasuredWidth();
+                    int bw = profileBannerBitmap.getWidth();
+                    int bh = profileBannerBitmap.getHeight();
+                    if (w > 0 && bw > 0 && bh > 0) {
+                        float scale = Math.max(w / (float) bw, y1 / (float) bh);
+                        float dx = (w - bw * scale) * 0.5f;
+                        float dy = (y1 - bh * scale) * 0.5f;
+                        profileBannerMatrix.reset();
+                        profileBannerMatrix.setScale(scale, scale);
+                        profileBannerMatrix.postTranslate(dx, dy);
+                        canvas.save();
+                        canvas.clipRect(0, 0, w, y1);
+                        profileBannerPaint.setAlpha(bannerAlpha);
+                        canvas.drawBitmap(profileBannerBitmap, profileBannerMatrix, profileBannerPaint);
+                        if (profileBannerScrim == null || profileBannerScrimH != y1) {
+                            profileBannerScrimH = y1;
+                            profileBannerScrim = new LinearGradient(0, 0, 0, y1,
+                                    new int[]{0x58000000, 0x20000000, 0x72000000},
+                                    new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP);
+                            profileBannerScrimPaint.setShader(profileBannerScrim);
+                        }
+                        profileBannerScrimPaint.setAlpha(bannerAlpha);
+                        canvas.drawRect(0, 0, w, y1, profileBannerScrimPaint);
+                        canvas.restore();
+                    }
                 }
                 if (hasEmoji) {
                     final float loadedScale = emojiLoadedT.set(isEmojiLoaded());
@@ -2264,6 +2303,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (arguments.containsKey("preload_messages")) {
             getMessagesController().ensureMessagesLoaded(userId, 0, null);
         }
+        org.telegram.margelet.MargeletHooks.profileOpened(this, userId, chatId);
 
         if (userId != 0) {
             TLRPC.User user = getMessagesController().getUser(userId);
@@ -2838,11 +2878,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 } else if (id == edit_info) {
                     presentFragment(new UserInfoActivity());
                 } else if (id == edit_color) {
-//                    if (!getUserConfig().isPremium()) {
-//                        showDialog(new PremiumFeatureBottomSheet(ProfileActivity.this, PremiumPreviewFragment.PREMIUM_FEATURE_NAME_COLOR, true));
-//                        return;
-//                    }
                     presentFragment(new PeerColorActivity(0).startOnProfile().setOnApplied(ProfileActivity.this));
+                } else if (id == set_banner) {
+                    showBannerMenu();
                 } else if (id == copy_link_profile) {
                     TLRPC.User user = getMessagesController().getUser(userId);
                     AndroidUtilities.addToClipboard(getMessagesController().linkPrefix + "/" + UserObject.getPublicUsername(user));
@@ -11386,6 +11424,22 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
             if (topView != null) {
                 topView.setBackgroundEmojiId(UserObject.getProfileEmojiId(user), user != null && user.emoji_status instanceof TLRPC.TL_emojiStatusCollectible, true);
+                if (profileBannerUserId != userId) {
+                    profileBannerUserId = userId;
+                    profileBannerBitmap = null;
+                    PrivateGramBanners.loadBanner(userId, bmp -> {
+                        if (profileBannerUserId == userId) {
+                            profileBannerBitmap = bmp;
+                            if (topView != null) {
+                                topView.invalidate();
+                            }
+                            updatedPeerColor();
+                            if (actionsView != null && bmp != null) {
+                                actionsView.setActionsColor(0x40FFFFFF, true);
+                            }
+                        }
+                    });
+                }
             }
             if (ratingView != null) {
                 ratingView.updateColors(peerColor);
@@ -12015,7 +12069,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         super.clearViews();
     }
 
+    private boolean hasHeaderBanner() {
+        return profileBannerBitmap != null && !profileBannerBitmap.isRecycled();
+    }
+
     private void updatedPeerColor() {
+        final boolean lightOnDark = peerColor != null || hasHeaderBanner();
         adaptedColors.clear();
         if (topView != null) {
             topView.setBackgroundColorId(peerColor, true);
@@ -12027,14 +12086,15 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             } else {
                 statusColor = getThemedColor(Theme.key_actionBarDefaultSubtitle);
             }
-            onlineTextView[1].setTextColor(ColorUtils.blendARGB(applyPeerColor(statusColor, true, isOnline[0]), 0xB3FFFFFF, currentExpandAnimatorValue));
+            int baseOnline = hasHeaderBanner() && peerColor == null ? 0xD8FFFFFF : applyPeerColor(statusColor, true, isOnline[0]);
+            onlineTextView[1].setTextColor(ColorUtils.blendARGB(baseOnline, 0xB3FFFFFF, currentExpandAnimatorValue));
         }
         if (showStatusButton != null) {
             showStatusButton.setBackgroundColor(ColorUtils.blendARGB(Theme.multAlpha(Theme.adaptHSV(actionBarBackgroundColor, +0.18f, -0.1f), 0.5f), 0x23ffffff, currentExpandAnimatorValue));
         }
         if (actionBar != null) {
-            actionBar.setItemsColor(ColorUtils.blendARGB(peerColor != null ? Color.WHITE : getThemedColor(Theme.key_actionBarDefaultIcon), getThemedColor(Theme.key_actionBarActionModeDefaultIcon), mediaHeaderAnimationProgress), false);
-            actionBar.setItemsBackgroundColor(ColorUtils.blendARGB(peerColor != null ? Theme.ACTION_BAR_WHITE_SELECTOR_COLOR : peerColor != null ? 0x20ffffff : getThemedColor(Theme.key_avatar_actionBarSelectorBlue), getThemedColor(Theme.key_actionBarActionModeDefaultSelector), mediaHeaderAnimationProgress), false);
+            actionBar.setItemsColor(ColorUtils.blendARGB(lightOnDark ? Color.WHITE : getThemedColor(Theme.key_actionBarDefaultIcon), getThemedColor(Theme.key_actionBarActionModeDefaultIcon), mediaHeaderAnimationProgress), false);
+            actionBar.setItemsBackgroundColor(ColorUtils.blendARGB(lightOnDark ? Theme.ACTION_BAR_WHITE_SELECTOR_COLOR : getThemedColor(Theme.key_avatar_actionBarSelectorBlue), getThemedColor(Theme.key_actionBarActionModeDefaultSelector), mediaHeaderAnimationProgress), false);
         }
         if (verifiedDrawable[1] != null) {
             final int color1 = peerColor != null ? Theme.adaptHSV(ColorUtils.blendARGB(peerColor.getColor2(), peerColor.hasColor6(Theme.isCurrentThemeDark()) ? peerColor.getColor5() : peerColor.getColor3(), .4f), +.1f, Theme.isCurrentThemeDark() ? -.1f : -.08f) : getThemedColor(Theme.key_profile_verifiedBackground);
@@ -12047,7 +12107,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             verifiedCheckDrawable[1].setColorFilter(AndroidUtilities.getOffsetColor(color1, color2, mediaHeaderAnimationProgress, 1.0f), PorterDuff.Mode.MULTIPLY);
         }
         if (nameTextView[1] != null) {
-            nameTextView[1].setTextColor(ColorUtils.blendARGB(ColorUtils.blendARGB(peerColor != null ? Color.WHITE : getThemedColor(Theme.key_profile_title), getThemedColor(Theme.key_player_actionBarTitle), mediaHeaderAnimationProgress), Color.WHITE, currentExpandAnimatorValue));
+            nameTextView[1].setTextColor(ColorUtils.blendARGB(ColorUtils.blendARGB(lightOnDark ? Color.WHITE : getThemedColor(Theme.key_profile_title), getThemedColor(Theme.key_player_actionBarTitle), mediaHeaderAnimationProgress), Color.WHITE, currentExpandAnimatorValue));
         }
         if (autoDeletePopupWrapper != null && autoDeletePopupWrapper.textView != null) {
             autoDeletePopupWrapper.textView.invalidate();
@@ -12184,6 +12244,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
                 editColorItem = otherItem.addSubItem(edit_color, R.drawable.menu_profile_colors, LocaleController.getString(R.string.ProfileColorEdit));
                 updateEditColorIcon();
+                otherItem.addSubItem(set_banner, R.drawable.msg_photos, "Баннер профиля");
                 if (myProfile) {
                     setUsernameItem = otherItem.addSubItem(set_username, R.drawable.menu_username_change, getString(R.string.ProfileUsernameEdit));
                     linkItem = otherItem.addSubItem(copy_link_profile, R.drawable.msg_link2, getString(R.string.ProfileCopyLink));
@@ -13027,9 +13088,59 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
+        if (requestCode == PrivateGramBanners.REQUEST_CODE_PICK_BANNER) {
+            if (resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
+                BulletinFactory.of(this).createSimpleBulletin(R.raw.info, "Загрузка баннера...").show();
+                PrivateGramBanners.uploadBanner(currentAccount, data.getData(), ok -> {
+                    if (ok) {
+                        profileBannerUserId = 0;
+                        updateProfileData(false);
+                        BulletinFactory.of(this).createSimpleBulletin(R.raw.info, "Баннер профиля обновлён!").show();
+                    } else {
+                        BulletinFactory.of(this).createSimpleBulletin(R.raw.error, "Не удалось загрузить баннер").show();
+                    }
+                });
+            }
+            return;
+        }
         if (imageUpdater != null) {
             imageUpdater.onActivityResult(requestCode, resultCode, data);
         }
+    }
+
+    private void showBannerMenu() {
+        Activity act = getParentActivity();
+        if (act == null) return;
+        boolean has = PrivateGramBanners.hasCachedBanner(userId);
+        String[] items = has
+                ? new String[]{"Выбрать изображение из галереи", "Удалить текущий баннер"}
+                : new String[]{"Выбрать изображение из галереи"};
+        new AlertDialog.Builder(act, resourcesProvider)
+                .setTitle("Баннер профиля")
+                .setItems(items, (d, which) -> {
+                    if (which == 0) {
+                        try {
+                            startActivityForResult(PrivateGramBanners.buildPickerIntent(), PrivateGramBanners.REQUEST_CODE_PICK_BANNER);
+                        } catch (Throwable t) {
+                            BulletinFactory.of(this).createSimpleBulletin(R.raw.error, "Не удалось открыть галерею").show();
+                        }
+                    } else if (which == 1) {
+                        PrivateGramBanners.deleteBanner(currentAccount, ok -> {
+                            if (ok) {
+                                profileBannerBitmap = null;
+                                profileBannerUserId = 0;
+                                updatedPeerColor();
+                                updateProfileData(false);
+                                if (topView != null) topView.invalidate();
+                                BulletinFactory.of(this).createSimpleBulletin(R.raw.info, "Баннер удалён").show();
+                            } else {
+                                BulletinFactory.of(this).createSimpleBulletin(R.raw.error, "Не удалось удалить баннер").show();
+                            }
+                        });
+                    }
+                })
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                .show();
     }
 
     @Override
@@ -16649,20 +16760,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     private void updateEditColorIcon() {
         if (getContext() == null || editColorItem == null) return;
-        if (getUserConfig().isPremium()) {
-            editColorItem.setIcon(R.drawable.menu_profile_colors);
-        } else {
-            Drawable icon = ContextCompat.getDrawable(getContext(), R.drawable.menu_profile_colors_locked);
-            icon.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_actionBarDefaultSubmenuItemIcon), PorterDuff.Mode.SRC_IN));
-            Drawable lockIcon = ContextCompat.getDrawable(getContext(), R.drawable.msg_gallery_locked2);
-            lockIcon.setColorFilter(new PorterDuffColorFilter(ColorUtils.blendARGB(Color.WHITE, Color.BLACK, 0.5f), PorterDuff.Mode.MULTIPLY));
-            CombinedDrawable combinedDrawable = new CombinedDrawable(icon, lockIcon, dp(1), -dp(1)) {
-                @Override
-                public void setColorFilter(ColorFilter colorFilter) {
-                }
-            };
-            editColorItem.setIcon(combinedDrawable);
-        }
+        editColorItem.setIcon(R.drawable.menu_profile_colors);
     }
 
     public boolean hasPrivacyCommand() {

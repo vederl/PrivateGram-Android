@@ -38,8 +38,6 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
-import java.net.URL;
-import java.nio.charset.StandardCharsets;
 
 public final class PrivateGramUpdater {
 
@@ -69,8 +67,9 @@ public final class PrivateGramUpdater {
             checking = true;
         }
         Utilities.globalQueue.postRunnable(() -> {
+            HttpURLConnection conn = null;
             try {
-                HttpURLConnection conn = (HttpURLConnection) new URL(VERSION_JSON_URL).openConnection();
+                conn = (HttpURLConnection) new URL(VERSION_JSON_URL).openConnection();
                 conn.setConnectTimeout(8000);
                 conn.setReadTimeout(10000);
                 conn.setRequestProperty("Cache-Control", "no-cache");
@@ -119,6 +118,9 @@ public final class PrivateGramUpdater {
             } catch (Throwable e) {
                 FileLog.e(e);
             } finally {
+                if (conn != null) {
+                    conn.disconnect();
+                }
                 synchronized (PrivateGramUpdater.class) {
                     checking = false;
                 }

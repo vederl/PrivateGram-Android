@@ -353,6 +353,22 @@ class BasePlugin:
         return self.__dict__.get("_мост") or _мост
 
     @property
+    def margelet(self):
+        return self._м
+
+    def add_command(self, cmd, call, description="", dm_only=False):
+        return self._м.command(cmd, call, description, dm_only)
+
+    def http(self, method, url, headers=None, json_body=None, data=None, then=None):
+        return self._м.http(method, url, headers, json_body, data, then)
+
+    def bulletin(self, title, subtitle="", error=False):
+        return self._м.bulletin(title, subtitle, error)
+
+    def on_profile_opened(self, call):
+        return self._м.on_profile_opened(call)
+
+    @property
     def id(self):
         своё = self.__dict__.get("_extera_id")
         if своё:

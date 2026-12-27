@@ -29,6 +29,11 @@ public class MargeletPython {
         host.callAttr("chat_opened", fragment);
     }
 
+    public static void profileOpened(Object fragment, long userId, long chatId) {
+        final PyObject host = Python.getInstance().getModule("margelet_host");
+        host.callAttr("profile_opened", fragment, userId, chatId);
+    }
+
     /**
      * Человек отправляет текст. Ответ нужен сразу же, поэтому это
      * единственный вызов питона, который не откладывается, а ждёт.

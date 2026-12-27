@@ -483,11 +483,15 @@ public class MargeletHooks {
      * Значит, виновата не их невнимательность, а то, что замены не было.
      * Теперь есть.
      */
+    private static final java.util.concurrent.ExecutorService WORK_POOL =
+            java.util.concurrent.Executors.newCachedThreadPool(r -> {
+                Thread t = new Thread(r, "margelet-plugin-work");
+                t.setDaemon(true);
+                return t;
+            });
+
     public static void background(Runnable work) {
-        final Thread thread = new Thread(work, "margelet-plugin-work");
-        // Приложение не должно ждать закрытия из-за плагина, ушедшего в сеть.
-        thread.setDaemon(true);
-        thread.start();
+        WORK_POOL.execute(work);
     }
 
     /**
@@ -688,21 +692,46 @@ public class MargeletHooks {
      * не ошибка плагина: сети может не быть.
      */
     public static void fetch(String url, FetchCallback callback) {
-        final Thread worker = new Thread(() -> {
+        httpRequest("GET", url, null, null, callback);
+    }
+
+    public static void httpRequest(String method, String url, String headersJson, String body, FetchCallback callback) {
+        WORK_POOL.execute(() -> {
             String result = null;
             java.net.HttpURLConnection connection = null;
             try {
                 connection = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                String upper = method == null || method.isEmpty() ? "GET" : method.toUpperCase(java.util.Locale.US);
+                connection.setRequestMethod(upper);
                 connection.setConnectTimeout(15000);
                 connection.setReadTimeout(15000);
                 connection.setRequestProperty("User-Agent", MargeletConfig.APP_NAME);
-                if (connection.getResponseCode() == 200) {
-                    try (java.io.InputStream in = connection.getInputStream()) {
+                if (headersJson != null && headersJson.length() > 2) {
+                    try {
+                        org.json.JSONObject hdrs = new org.json.JSONObject(headersJson);
+                        java.util.Iterator<String> it = hdrs.keys();
+                        while (it.hasNext()) {
+                            String k = it.next();
+                            connection.setRequestProperty(k, hdrs.optString(k, ""));
+                        }
+                    } catch (Throwable ignored) {}
+                }
+                if (body != null && ("POST".equals(upper) || "PUT".equals(upper) || "PATCH".equals(upper) || "DELETE".equals(upper))) {
+                    connection.setDoOutput(true);
+                    byte[] bytes = body.getBytes("UTF-8");
+                    if (connection.getRequestProperty("Content-Type") == null) {
+                        connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                    }
+                    try (java.io.OutputStream os = connection.getOutputStream()) {
+                        os.write(bytes);
+                    }
+                }
+                int code = connection.getResponseCode();
+                try (java.io.InputStream in = (code >= 400 ? connection.getErrorStream() : connection.getInputStream())) {
+                    if (in != null) {
                         final java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
                         final byte[] buffer = new byte[8192];
                         int read;
-                        // Полтора мегабайта — потолок. Плагину, которому нужно
-                        // больше, нужен не этот метод, а своя работа в фоне.
                         while ((read = in.read(buffer)) > 0 && out.size() <= 1536 * 1024) {
                             out.write(buffer, 0, read);
                         }
@@ -719,14 +748,121 @@ public class MargeletHooks {
             final String delivered = result;
             AndroidUtilities.runOnUIThread(() -> {
                 try {
-                    callback.onResult(delivered);
+                    if (callback != null) callback.onResult(delivered);
                 } catch (Throwable t) {
                     FileLog.e(t);
                 }
             });
-        }, "margelet-plugin-fetch");
-        worker.setDaemon(true);
-        worker.start();
+        });
+    }
+
+    public static void bulletin(String title, String subtitle, boolean isError) {
+        AndroidUtilities.runOnUIThread(() -> {
+            try {
+                org.telegram.ui.ActionBar.BaseFragment frag = org.telegram.ui.LaunchActivity.getLastFragment();
+                if (frag != null && frag.getFragmentView() != null) {
+                    int res = isError ? org.telegram.messenger.R.raw.error : org.telegram.messenger.R.raw.info;
+                    if (subtitle != null && !subtitle.isEmpty()) {
+                        org.telegram.ui.Components.BulletinFactory.of(frag)
+                                .createSimpleBulletin(res, title, subtitle).show();
+                    } else {
+                        org.telegram.ui.Components.BulletinFactory.of(frag)
+                                .createSimpleBulletin(res, title).show();
+                    }
+                    return;
+                }
+            } catch (Throwable ignored) {}
+            MargeletPluginHost.toast(subtitle != null && !subtitle.isEmpty() ? title + ": " + subtitle : title);
+        });
+    }
+
+    public static void setClipboard(String text) {
+        AndroidUtilities.runOnUIThread(() -> {
+            try {
+                AndroidUtilities.addToClipboard(text == null ? "" : text);
+            } catch (Throwable t) {
+                FileLog.e(t);
+            }
+        });
+    }
+
+    public static String getClipboard() {
+        final String[] holder = {""};
+        final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+        AndroidUtilities.runOnUIThread(() -> {
+            try {
+                android.content.ClipboardManager cm = (android.content.ClipboardManager)
+                        org.telegram.messenger.ApplicationLoader.applicationContext.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+                if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip() != null && cm.getPrimaryClip().getItemCount() > 0) {
+                    CharSequence cs = cm.getPrimaryClip().getItemAt(0).coerceToText(org.telegram.messenger.ApplicationLoader.applicationContext);
+                    if (cs != null) holder[0] = cs.toString();
+                }
+            } catch (Throwable ignored) {
+            } finally {
+                latch.countDown();
+            }
+        });
+        try {
+            latch.await(500, java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (InterruptedException ignored) {}
+        return holder[0];
+    }
+
+    public static void editMessage(long dialogId, int msgId, String text) {
+        if (dialogId == 0 || msgId == 0 || text == null) return;
+        AndroidUtilities.runOnUIThread(() -> {
+            try {
+                int account = UserConfig.selectedAccount;
+                org.telegram.messenger.MessagesController mc = org.telegram.messenger.MessagesController.getInstance(account);
+                org.telegram.messenger.MessageObject msgObj = mc.dialogMessage.get(dialogId);
+                org.telegram.tgnet.TLRPC.Message msg = msgObj != null && msgObj.getId() == msgId ? msgObj.messageOwner : null;
+                if (msg == null) {
+                    msg = new org.telegram.tgnet.TLRPC.TL_message();
+                    msg.id = msgId;
+                    msg.peer_id = mc.getPeer(dialogId);
+                }
+                org.telegram.messenger.SendMessagesHelper.getInstance(account).editMessage(
+                        new org.telegram.messenger.MessageObject(account, msg, false, false),
+                        text, null, null, null, null, null, false, false, 0, null);
+            } catch (Throwable t) {
+                FileLog.e(t);
+            }
+        });
+    }
+
+    public static void deleteMessages(long dialogId, int[] ids) {
+        if (ids == null || ids.length == 0) return;
+        AndroidUtilities.runOnUIThread(() -> {
+            try {
+                int account = UserConfig.selectedAccount;
+                ArrayList<Integer> list = new ArrayList<>(ids.length);
+                for (int id : ids) list.add(id);
+                long channelId = dialogId < -1000000000L ? -dialogId : 0;
+                org.telegram.messenger.MessagesController.getInstance(account)
+                        .deleteMessages(list, null, null, dialogId, true, 0, false, 0L, null, false, false, false);
+            } catch (Throwable t) {
+                FileLog.e(t);
+            }
+        });
+    }
+
+    private static volatile boolean wantsProfile;
+
+    public static void wantProfile() {
+        wantsProfile = true;
+    }
+
+    public static void profileOpened(Object fragment, long userId, long chatId) {
+        if (!wantsProfile) return;
+        MargeletPluginHost.post(() -> {
+            try {
+                MargeletPluginHost.python("profileOpened",
+                        new Class<?>[]{Object.class, long.class, long.class},
+                        fragment, userId, chatId);
+            } catch (Throwable t) {
+                FileLog.e(t);
+            }
+        });
     }
 
     /** Ответ на запрос. Зовётся в главном потоке; text — null, если не вышло. */

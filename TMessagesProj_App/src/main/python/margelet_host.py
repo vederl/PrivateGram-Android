@@ -96,6 +96,8 @@ class Margelet:
         self.name = name
         self.folder = folder
         self._on_chat_opened = []
+        self._on_profile_opened = []
+        self._commands = {}
         self._on_send = []
         self._on_send_photo = []
         self._on_message = []
@@ -300,6 +302,67 @@ class Margelet:
         """
         self._cancel_send = True
         return False
+
+    def send_reply(self, chat, text, reply_to_id=0, markdown=False):
+        """Отправить ответ на сообщение или сообщение с Markdown."""
+        if reply_to_id:
+            try:
+                _Hooks.send(int(chat), str(text), bool(markdown))
+                return
+            except Exception:
+                pass
+        _Hooks.send(int(chat), str(text), bool(markdown))
+
+    def edit_message(self, chat, msg_id, text):
+        """Отредактировать сообщение по его ID."""
+        _Hooks.editMessage(int(chat), int(msg_id), str(text))
+
+    def delete_messages(self, chat, ids):
+        """Удалить сообщения по списку ID."""
+        arr = jarray("I")([int(x) for x in ids])
+        _Hooks.deleteMessages(int(chat), arr)
+
+    def bulletin(self, title, subtitle="", error=False):
+        """Нативная всплывающая плашка поверх активного экрана."""
+        _Hooks.bulletin(str(title), str(subtitle or ""), bool(error))
+
+    def clipboard_get(self):
+        """Прочитать текст из буфера обмена."""
+        return str(_Hooks.getClipboard() or "")
+
+    def clipboard_set(self, text):
+        """Скопировать текст в буфер обмена."""
+        _Hooks.setClipboard(str(text))
+
+    def http(self, method, url, headers=None, json_body=None, data=None, then=None):
+        """Асинхронный HTTP GET/POST/PUT/DELETE с заголовками и телом запроса."""
+        name = self.name
+        hdr_json = json.dumps(headers, ensure_ascii=False) if isinstance(headers, dict) else (str(headers) if headers else "")
+        body_str = json.dumps(json_body, ensure_ascii=False) if json_body is not None else (str(data) if data is not None else None)
+
+        class Answer(dynamic_proxy(_Fetch)):
+            def onResult(self, text):
+                if then is None:
+                    return
+                try:
+                    then(text)
+                except Exception:
+                    _Host.log(name, traceback.format_exc(), True)
+
+        _Hooks.httpRequest(str(method or "GET"), str(url), hdr_json, body_str, Answer())
+
+    def command(self, cmd, call, description="", dm_only=False):
+        """Регистрирует чат-команду (например .weather), вызывает call(args, dialog_id) в фоне."""
+        c = str(cmd).strip().lower()
+        if not c:
+            return
+        self._commands[c] = (call, bool(dm_only), str(description or ""))
+        _Hooks.wantSend()
+
+    def on_profile_opened(self, call):
+        """Позвать при открытии профиля: call(fragment, user_id, chat_id)."""
+        self._on_profile_opened.append(call)
+        _Hooks.wantProfile()
 
     def fetch(self, url, then):
         """Сходить в сеть и позвать then(текст). Экран при этом не замирает.
@@ -554,15 +617,21 @@ _margelets = {}
 
 
 def chat_opened(fragment):
-    """Человек открыл переписку. Разносим по подписавшимся плагинам.
-
-    Ошибка одного плагина не должна отменить остальных: каждый зовётся
-    отдельно, и упавший получает свой разбор в консоли.
-    """
+    """Человек открыл переписку. Разносим по подписавшимся плагинам."""
     for plugin_id, margelet in list(_margelets.items()):
         for call in list(margelet._on_chat_opened):
             try:
                 call(fragment)
+            except Exception:
+                _Host.log(margelet.name, traceback.format_exc(), True)
+
+
+def profile_opened(fragment, user_id, chat_id):
+    """Открылся экран профиля."""
+    for plugin_id, margelet in list(_margelets.items()):
+        for call in list(margelet._on_profile_opened):
+            try:
+                call(fragment, int(user_id), int(chat_id))
             except Exception:
                 _Host.log(margelet.name, traceback.format_exc(), True)
 
@@ -590,12 +659,21 @@ def sendingMedia(path, caption, dialog_id):
 
 
 def sending(text, dialog_id):
-    """Перед отправкой. Обработчики зовутся по очереди, каждый видит текст
-    после предыдущего: так два плагина не отменяют работу друг друга.
-
-    Упавший обработчик пропускаем — сломанный плагин не должен запирать
-    человеку отправку сообщений.
-    """
+    """Перед отправкой: проверяем команды плагинов и обычные on_send обработчики."""
+    raw = str(text or "").strip()
+    if raw:
+        parts = raw.split(None, 1)
+        head = parts[0].lower()
+        arg = parts[1] if len(parts) > 1 else ""
+        for margelet in list(_margelets.values()):
+            entry = margelet._commands.get(head)
+            if entry is not None:
+                call, dm_only, _desc = entry
+                if dm_only and int(dialog_id) <= 0:
+                    margelet.toast(f"Команда {head} работает только в ЛС")
+                    return _CANCEL
+                margelet.background(lambda c=call, a=arg, d=int(dialog_id): c(a, d))
+                return _CANCEL
     result = text
     for margelet in list(_margelets.values()):
         for call in list(margelet._on_send):

@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.text.InputType;
 import android.text.TextUtils;
+import android.util.Base64;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.Toast;
@@ -16,16 +17,24 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.SendMessagesHelper;
+import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_stars;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.Stars.StarsController;
 
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.text.DecimalFormat;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 import java.util.Random;
+import java.util.TimeZone;
 
 public final class PrivateGramPlugins {
 
@@ -35,6 +44,8 @@ public final class PrivateGramPlugins {
     private static final String KEY_SEEDED = "pypy_seeded";
     private static final long BEAR_GIFT_ID = 9000000000000017L;
     private static final Random RNG = new Random();
+
+    private static JSONArray cachedPlugins;
 
     private PrivateGramPlugins() {}
 
@@ -51,7 +62,12 @@ public final class PrivateGramPlugins {
         PrivateGramSnowView.refreshGlobal();
     }
 
-    public static JSONArray getPlugins(Context ctx) {
+    public static synchronized JSONArray getPlugins(Context ctx) {
+        if (cachedPlugins != null) {
+            try {
+                return new JSONArray(cachedPlugins.toString());
+            } catch (Exception ignored) {}
+        }
         if (ctx == null) ctx = ApplicationLoader.applicationContext;
         if (ctx == null) return new JSONArray();
         SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -65,16 +81,22 @@ public final class PrivateGramPlugins {
         if (!prefs.getBoolean(KEY_SEEDED, false)) {
             try {
                 arr.put(makePreset("pypy_bears", ".pypy -> 5 мишек (ТЕСТ)", ".pypy", "send_gift", true, null));
-                arr.put(makePreset("pg_calc", "Калькулятор (.calc 2+2*5)", ".calc", "calc", false, null));
+                arr.put(makePreset("pg_calc", "Калькулятор (.calc 2^8+sqrt(16))", ".calc", "calc", false, null));
                 arr.put(makePreset("pg_roll", "Рандом (.roll 100)", ".roll", "roll", false, null));
                 arr.put(makePreset("pg_info", "Инфо о чате (.info)", ".info", "chat_info", false, null));
+                arr.put(makePreset("pg_time", "Время и Unix (.time)", ".time", "time", false, null));
                 prefs.edit()
                         .putString(KEY_PLUGINS, arr.toString())
                         .putBoolean(KEY_SEEDED, true)
                         .apply();
             } catch (Exception ignored) {}
         }
-        return arr;
+        cachedPlugins = arr;
+        try {
+            return new JSONArray(arr.toString());
+        } catch (Exception e) {
+            return arr;
+        }
     }
 
     private static JSONObject makePreset(String id, String name, String cmd, String action, boolean dmOnly, String messageText) {
@@ -83,7 +105,7 @@ public final class PrivateGramPlugins {
             obj.put("id", id);
             obj.put("name", name);
             obj.put("author", "@vederl");
-            obj.put("version", "1.1");
+            obj.put("version", "1.2");
             obj.put("enabled", true);
             obj.put("command", cmd);
             obj.put("action", action);
@@ -100,9 +122,10 @@ public final class PrivateGramPlugins {
         return obj;
     }
 
-    public static void savePlugins(Context ctx, JSONArray arr) {
+    public static synchronized void savePlugins(Context ctx, JSONArray arr) {
         if (ctx == null) ctx = ApplicationLoader.applicationContext;
         if (ctx == null || arr == null) return;
+        cachedPlugins = arr;
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .edit()
                 .putString(KEY_PLUGINS, arr.toString())
@@ -167,9 +190,9 @@ public final class PrivateGramPlugins {
                 String msg = arg.isEmpty() ? p.optString("message_text", p.optString("name", "Plugin executed")) : arg;
                 AndroidUtilities.runOnUIThread(() -> Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show());
                 return true;
-            } else if ("calc".equalsIgnoreCase(action)) {
+            } else if ("calc".equalsIgnoreCase(action) || "eval".equalsIgnoreCase(action)) {
                 if (arg.isEmpty()) {
-                    AndroidUtilities.runOnUIThread(() -> Toast.makeText(ctx, "Пример: " + pCmd + " 2+2*5", Toast.LENGTH_SHORT).show());
+                    AndroidUtilities.runOnUIThread(() -> Toast.makeText(ctx, "Пример: " + pCmd + " 2^8+sqrt(16)", Toast.LENGTH_SHORT).show());
                     return true;
                 }
                 try {
@@ -190,9 +213,67 @@ public final class PrivateGramPlugins {
                 int val = RNG.nextInt(max) + 1;
                 sendMessage(account, dialogId, "🎲 Выпало: " + val + " (1–" + max + ")");
                 return true;
+            } else if ("flip".equalsIgnoreCase(action)) {
+                if (!arg.isEmpty() && arg.contains("|")) {
+                    String[] opts = arg.split("\\|");
+                    String picked = opts[RNG.nextInt(opts.length)].trim();
+                    sendMessage(account, dialogId, "🎯 Выбор: " + picked);
+                } else {
+                    sendMessage(account, dialogId, RNG.nextBoolean() ? "🪙 Орёл" : "🪙 Решка");
+                }
+                return true;
             } else if ("ping".equalsIgnoreCase(action)) {
                 String timeStr = new SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(new Date());
-                sendMessage(account, dialogId, "PrivateGram v1.4.1 · сервер 91.217.81.141 · " + timeStr);
+                sendMessage(account, dialogId, "PrivateGram v1.4.1 · privategram.duckdns.org (:8443 / :2398) · " + timeStr);
+                return true;
+            } else if ("time".equalsIgnoreCase(action)) {
+                Date now = new Date();
+                SimpleDateFormat localFmt = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault());
+                SimpleDateFormat utcFmt = new SimpleDateFormat("HH:mm:ss 'UTC'", Locale.US);
+                utcFmt.setTimeZone(TimeZone.getTimeZone("UTC"));
+                long unix = now.getTime() / 1000L;
+                sendMessage(account, dialogId, "🕒 " + localFmt.format(now) + "\nUTC: " + utcFmt.format(now) + "\nUnix: " + unix);
+                return true;
+            } else if ("b64".equalsIgnoreCase(action)) {
+                if (arg.isEmpty()) {
+                    AndroidUtilities.runOnUIThread(() -> Toast.makeText(ctx, "Пример: " + pCmd + " привет", Toast.LENGTH_SHORT).show());
+                    return true;
+                }
+                String encoded = Base64.encodeToString(arg.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
+                sendMessage(account, dialogId, encoded);
+                return true;
+            } else if ("unb64".equalsIgnoreCase(action)) {
+                if (arg.isEmpty()) {
+                    AndroidUtilities.runOnUIThread(() -> Toast.makeText(ctx, "Пример: " + pCmd + " SGVsbG8=", Toast.LENGTH_SHORT).show());
+                    return true;
+                }
+                try {
+                    String decoded = new String(Base64.decode(arg, Base64.DEFAULT), StandardCharsets.UTF_8);
+                    sendMessage(account, dialogId, decoded);
+                } catch (Exception e) {
+                    AndroidUtilities.runOnUIThread(() -> Toast.makeText(ctx, "Некорректный Base64", Toast.LENGTH_SHORT).show());
+                }
+                return true;
+            } else if ("hash".equalsIgnoreCase(action)) {
+                if (arg.isEmpty()) {
+                    AndroidUtilities.runOnUIThread(() -> Toast.makeText(ctx, "Пример: " + pCmd + " текст", Toast.LENGTH_SHORT).show());
+                    return true;
+                }
+                sendMessage(account, dialogId, "SHA-256: " + digestHex("SHA-256", arg) + "\nMD5: " + digestHex("MD5", arg));
+                return true;
+            } else if ("mono".equalsIgnoreCase(action)) {
+                String src = arg.isEmpty() ? p.optString("message_text", "") : arg;
+                if (!src.isEmpty()) {
+                    sendMessage(account, dialogId, "```\n" + src + "\n```");
+                }
+                return true;
+            } else if ("http_get".equalsIgnoreCase(action)) {
+                String targetUrl = arg.isEmpty() ? p.optString("url", "") : arg;
+                if (TextUtils.isEmpty(targetUrl) || (!targetUrl.startsWith("https://") && !targetUrl.startsWith("http://"))) {
+                    AndroidUtilities.runOnUIThread(() -> Toast.makeText(ctx, "Укажите URL: " + pCmd + " https://...", Toast.LENGTH_SHORT).show());
+                    return true;
+                }
+                fetchAndSend(account, dialogId, targetUrl);
                 return true;
             } else if ("chat_info".equalsIgnoreCase(action)) {
                 String info = buildChatInfo(account, dialogId);
@@ -209,6 +290,57 @@ public final class PrivateGramPlugins {
             }
         }
         return false;
+    }
+
+    private static void fetchAndSend(int account, long dialogId, String targetUrl) {
+        Utilities.globalQueue.postRunnable(() -> {
+            HttpURLConnection conn = null;
+            try {
+                conn = (HttpURLConnection) new URL(targetUrl).openConnection();
+                conn.setConnectTimeout(8000);
+                conn.setReadTimeout(10000);
+                conn.setRequestProperty("User-Agent", "PrivateGram-Plugin");
+                int code = conn.getResponseCode();
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                try (InputStream in = code >= 400 ? conn.getErrorStream() : conn.getInputStream()) {
+                    if (in != null) {
+                        byte[] buf = new byte[4096];
+                        int n;
+                        while ((n = in.read(buf)) > 0 && out.size() < 4096) {
+                            out.write(buf, 0, n);
+                        }
+                    }
+                }
+                String body = new String(out.toByteArray(), StandardCharsets.UTF_8).trim();
+                if (body.length() > 800) {
+                    body = body.substring(0, 800) + "…";
+                }
+                String msg = "HTTP " + code + " (" + targetUrl + ")\n" + body;
+                AndroidUtilities.runOnUIThread(() -> sendMessage(account, dialogId, msg));
+            } catch (Throwable t) {
+                Context ctx = ApplicationLoader.applicationContext;
+                if (ctx != null) {
+                    AndroidUtilities.runOnUIThread(() ->
+                            Toast.makeText(ctx, "Ошибка запроса: " + t.getMessage(), Toast.LENGTH_SHORT).show());
+                }
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        });
+    }
+
+    private static String digestHex(String algo, String input) {
+        try {
+            MessageDigest md = MessageDigest.getInstance(algo);
+            byte[] bytes = md.digest(input.getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder(bytes.length * 2);
+            for (byte b : bytes) {
+                sb.append(String.format(Locale.US, "%02x", b & 0xff));
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            return "error";
+        }
     }
 
     private static void sendMessage(int account, long dialogId, String text) {
@@ -231,9 +363,9 @@ public final class PrivateGramPlugins {
         }
     }
 
-    // Minimal recursive-descent arithmetic evaluator (+ - * / % parentheses)
+    // Recursive-descent math evaluator (+ - * / % ^ parentheses sqrt/abs/round)
     private static double evalMath(String expr) {
-        final String s = expr.replaceAll("\\s+", "");
+        final String s = expr.replaceAll("\\s+", "").toLowerCase(Locale.US);
         final int[] pos = {0};
         double val = parseExpr(s, pos);
         if (pos[0] != s.length()) throw new IllegalArgumentException("Unexpected char");
@@ -252,15 +384,24 @@ public final class PrivateGramPlugins {
     }
 
     private static double parseTerm(String s, int[] p) {
-        double x = parseFactor(s, p);
+        double x = parsePower(s, p);
         while (p[0] < s.length()) {
             char c = s.charAt(p[0]);
-            if (c == '*') { p[0]++; x *= parseFactor(s, p); }
-            else if (c == '/') { p[0]++; double d = parseFactor(s, p); if (d == 0) throw new ArithmeticException(); x /= d; }
-            else if (c == '%') { p[0]++; x %= parseFactor(s, p); }
+            if (c == '*') { p[0]++; x *= parsePower(s, p); }
+            else if (c == '/') { p[0]++; double d = parsePower(s, p); if (d == 0) throw new ArithmeticException(); x /= d; }
+            else if (c == '%') { p[0]++; x %= parsePower(s, p); }
             else break;
         }
         return x;
+    }
+
+    private static double parsePower(String s, int[] p) {
+        double base = parseFactor(s, p);
+        if (p[0] < s.length() && s.charAt(p[0]) == '^') {
+            p[0]++;
+            return Math.pow(base, parsePower(s, p));
+        }
+        return base;
     }
 
     private static double parseFactor(String s, int[] p) {
@@ -272,6 +413,22 @@ public final class PrivateGramPlugins {
             if (p[0] >= s.length() || s.charAt(p[0]) != ')') throw new IllegalArgumentException("Missing )");
             p[0]++;
             return x;
+        }
+        if (p[0] < s.length() && Character.isLetter(s.charAt(p[0]))) {
+            int startFn = p[0];
+            while (p[0] < s.length() && Character.isLetter(s.charAt(p[0]))) p[0]++;
+            String fn = s.substring(startFn, p[0]);
+            if ("pi".equals(fn)) return Math.PI;
+            if ("e".equals(fn)) return Math.E;
+            if (p[0] >= s.length() || s.charAt(p[0]) != '(') throw new IllegalArgumentException("Expected (");
+            p[0]++;
+            double arg = parseExpr(s, p);
+            if (p[0] >= s.length() || s.charAt(p[0]) != ')') throw new IllegalArgumentException("Missing )");
+            p[0]++;
+            if ("sqrt".equals(fn)) return Math.sqrt(arg);
+            if ("abs".equals(fn)) return Math.abs(arg);
+            if ("round".equals(fn)) return Math.round(arg);
+            throw new IllegalArgumentException("Unknown function: " + fn);
         }
         int start = p[0];
         while (p[0] < s.length() && (Character.isDigit(s.charAt(p[0])) || s.charAt(p[0]) == '.')) p[0]++;
@@ -310,8 +467,14 @@ public final class PrivateGramPlugins {
     public static void showPresetPicker(Context ctx, Runnable onChanged) {
         if (ctx == null) return;
         final JSONObject[] presets = new JSONObject[]{
-                makePreset("pg_calc", "Калькулятор (.calc 2+2*5)", ".calc", "calc", false, null),
+                makePreset("pg_calc", "Калькулятор (.calc 2^8+sqrt(16))", ".calc", "calc", false, null),
                 makePreset("pg_roll", "Рандомайзер (.roll 100)", ".roll", "roll", false, null),
+                makePreset("pg_flip", "Монетка / выбор (.flip да|нет)", ".flip", "flip", false, null),
+                makePreset("pg_time", "Время и Unix (.time)", ".time", "time", false, null),
+                makePreset("pg_b64", "Base64 шифр (.b64 текст)", ".b64", "b64", false, null),
+                makePreset("pg_unb64", "Base64 декод (.unb64 код)", ".unb64", "unb64", false, null),
+                makePreset("pg_hash", "Хеш SHA-256/MD5 (.hash текст)", ".hash", "hash", false, null),
+                makePreset("pg_fetch", "HTTP GET запрос (.fetch url)", ".fetch", "http_get", false, null),
                 makePreset("pg_ping", "Статус клиента (.ping)", ".ping", "ping", false, null),
                 makePreset("pg_info", "ID и инфо чата (.info)", ".info", "chat_info", false, null),
                 makePreset("pg_rev", "Текст наоборот (.rev текст)", ".rev", "reverse", false, null),

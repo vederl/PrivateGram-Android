@@ -266,11 +266,14 @@ public class MargeletPluginsActivity extends BaseFragment {
         String tpl = "from base_plugin import BasePlugin, HookResult, HookStrategy\n\n"
                 + "__id__ = \"quick_helper\"\n"
                 + "__name__ = \"Quick Helper\"\n"
-                + "__version__ = \"1.0.0\"\n"
+                + "__version__ = \"1.1.0\"\n"
                 + "__author__ = \"PrivateGram\"\n\n"
                 + "class QuickPlugin(BasePlugin):\n"
                 + "    def on_plugin_load(self):\n"
-                + "        self.add_on_send_message_hook()\n\n"
+                + "        self.add_on_send_message_hook()\n"
+                + "        self.add_command('.echo', self.cmd_echo, 'Повтор текста в фоне')\n\n"
+                + "    def cmd_echo(self, args, dialog_id):\n"
+                + "        self.margelet.send(dialog_id, args or 'Привет из PrivateGram SDK!')\n\n"
                 + "    def on_send_message_hook(self, account, params):\n"
                 + "        text = getattr(params, \"message\", \"\")\n"
                 + "        if text.strip() == \".ping\":\n"
@@ -310,7 +313,7 @@ public class MargeletPluginsActivity extends BaseFragment {
         items.add(UItem.asShadow(null));
         items.add(UItem.asHeader("Управление .pgplug"));
         items.add(MargyRowCell.Factory.of(ID_CMD_PRESET, R.drawable.margy_ic_extension,
-                "Добавить готовый пресет (.calc, .roll, .info, .ping)", null));
+                "Добавить готовый пресет (.calc, .flip, .time, .hash, .fetch, .roll)", null));
         items.add(MargyRowCell.Factory.of(ID_CMD_ADD, R.drawable.margy_ic_upload_file,
                 "Создать команду (.pgplug JSON)", null));
         items.add(MargyRowCell.Factory.of(ID_CMD_EXPORT, R.drawable.msg_copy,
