@@ -29,7 +29,7 @@ import org.telegram.ui.Cells.AppIconsSelectorCell;
 import org.telegram.ui.Components.LayoutHelper;
 
 /**
- * Visual AyuGram-style app icon picker showing adaptive icon previews in a 3-column grid.
+ * Visual app icon picker showing adaptive icon previews in a 3-column grid.
  */
 public final class PrivateGramIconsSheet {
 

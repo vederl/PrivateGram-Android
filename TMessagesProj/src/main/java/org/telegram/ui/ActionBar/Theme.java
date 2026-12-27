@@ -1646,9 +1646,9 @@ public class Theme {
             if (isDark != UNKNOWN) {
                 return isDark == DARK;
             }
-            if ("Dark Blue".equals(name) || "Night".equals(name) || "MawGram Glass".equals(name)) {
+            if ("Dark Blue".equals(name) || "Night".equals(name) || "PrivateGram Glass".equals(name)) {
                 isDark = DARK;
-            } else if ("Blue".equals(name) || "Arctic Blue".equals(name) || "Day".equals(name) || "MawGram Clear".equals(name)) {
+            } else if ("Blue".equals(name) || "Arctic Blue".equals(name) || "Day".equals(name) || "PrivateGram Clear".equals(name)) {
                 isDark = LIGHT;
             }
             if (isDark == UNKNOWN) {
@@ -4018,7 +4018,7 @@ public class Theme {
         themesDict.put("Night", themeInfo);
 
         themeInfo = new ThemeInfo();
-        themeInfo.name = "MawGram Glass";
+        themeInfo.name = "PrivateGram Glass";
         themeInfo.assetName = "mawgram_glass.attheme";
         themeInfo.previewBackgroundColor = 0xff101923;
         themeInfo.previewInColor = 0xb8232e3c;
@@ -4039,10 +4039,10 @@ public class Theme {
         );
         sortAccents(themeInfo);
         themes.add(themeInfo);
-        themesDict.put("MawGram Glass", themeInfo);
+        themesDict.put("PrivateGram Glass", themeInfo);
 
         themeInfo = new ThemeInfo();
-        themeInfo.name = "MawGram Clear";
+        themeInfo.name = "PrivateGram Clear";
         themeInfo.assetName = "mawgram_day_glass.attheme";
         themeInfo.previewBackgroundColor = 0xffdde9f7;
         themeInfo.previewInColor = 0xccffffff;
@@ -4063,7 +4063,7 @@ public class Theme {
         );
         sortAccents(themeInfo);
         themes.add(themeInfo);
-        themesDict.put("MawGram Clear", themeInfo);
+        themesDict.put("PrivateGram Clear", themeInfo);
 
         String themesString = themeConfig.getString("themes2", null);
 

@@ -85,8 +85,8 @@ public class PrivateGramSettingsActivity extends UniversalFragment {
     }
 
     private static String uiModeTitle(int mode) {
-        if (mode == UI_MODE_REGULAR) return "Обычный Telegram";
-        if (mode == UI_MODE_OLD) return "Старый Telegram";
+        if (mode == UI_MODE_REGULAR) return "Обычный интерфейс";
+        if (mode == UI_MODE_OLD) return "Классический интерфейс";
         return "M3 Expressive";
     }
 
@@ -115,7 +115,7 @@ public class PrivateGramSettingsActivity extends UniversalFragment {
         items.add(SettingsActivity.SettingCell.Factory.of(
                 ID_THEMES, 0xFF2B6CB0, 0xFF1A4971, R.drawable.msg_colors,
                 "Темы с предпросмотром",
-                currentThemeLabel() + " · включая MawGram"));
+                currentThemeLabel() + " · живое превью"));
         items.add(SettingsActivity.SettingCell.Factory.of(
                 ID_UI_STYLE, 0xFF7E57C2, 0xFF5E35B1, R.drawable.margy_ic_palette,
                 "Стиль интерфейса", uiModeTitle(getUiMode())));
@@ -146,7 +146,7 @@ public class PrivateGramSettingsActivity extends UniversalFragment {
                 "Поддержка", "@vederl"));
         items.add(SettingsActivity.SettingCell.Factory.of(
                 ID_CHANNEL, 0xFF3095F5, 0xFF1D7CE0, R.drawable.settings_channel,
-                "Telegram канал", "@privategram_officiall"));
+                "Официальный канал", "@privategram_officiall"));
         items.add(UItem.asShadow("PrivateGram v1.4.1 — FakeTLS :8443 / :2398, живые темы, плагины и классический режим"));
     }
 
@@ -255,8 +255,8 @@ public class PrivateGramSettingsActivity extends UniversalFragment {
         int cur = getUiMode();
         String[] options = new String[]{
                 (cur == UI_MODE_M3 ? "[Активен] " : "") + "M3 Expressive (Material You)",
-                (cur == UI_MODE_REGULAR ? "[Активен] " : "") + "Обычный Telegram (нижние вкладки)",
-                (cur == UI_MODE_OLD ? "[Активен] " : "") + "Старый Telegram (цветная шапка и меню слева)"
+                (cur == UI_MODE_REGULAR ? "[Активен] " : "") + "Обычный интерфейс (нижние вкладки)",
+                (cur == UI_MODE_OLD ? "[Активен] " : "") + "Классический интерфейс (цветная шапка и меню слева)"
         };
         AlertDialog.Builder b = new AlertDialog.Builder(act);
         b.setTitle("Стиль интерфейса");

@@ -40,9 +40,9 @@ public class MargeletExtera {
     /** Плагин больше 4 МБ — это уже не текст на питоне. */
     private static final int LIMIT = 4 * 1024 * 1024;
 
-    private static final String TAIL = "\n\n# --- дописано при переводе из exteraGram ---\n"
-            + "# Их плагин только объявляет класс; поднимает его приложение.\n"
-            + "# У Margy точка входа — on_start, поэтому она здесь и стоит.\n"
+    private static final String TAIL = "\n\n# --- точка входа адаптера .plugin ---\n"
+            + "# Плагин объявляет класс; запускает его приложение.\n"
+            + "# Точка входа адаптера — on_start.\n"
             + "def on_start():\n"
             + "    import base_plugin\n"
             + "    base_plugin.старт(margelet)\n";

@@ -2566,7 +2566,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                         headerCell.setText(getString("SETTINGS", R.string.SETTINGS));
                     } else if (position == themeHeaderRow) {
                         if (currentType == THEME_TYPE_THEMES_BROWSER) {
-                            headerCell.setText("Темы оформления (включая MawGram)");
+                            headerCell.setText("Темы оформления");
                         } else {
                             headerCell.setText(getString("ColorTheme", R.string.ColorTheme));
                         }

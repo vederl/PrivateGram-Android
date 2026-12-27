@@ -117,7 +117,7 @@ public final class PrivateGramWelcome {
             root.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 8));
 
             TextView msg = new TextView(activity);
-            msg.setText("Это независимое от Telegram приложение. Оно не нарушает авторские права кроме подписи Gram. Пожалуйста, подписывайтесь на наш телеграм канал");
+            msg.setText("Это независимый мессенджер на собственном сервере. Пожалуйста, подписывайтесь на наш официальный канал");
             msg.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14.5f);
             msg.setLineSpacing(dp(4), 1f);
             msg.setTextColor(bodyCol);
