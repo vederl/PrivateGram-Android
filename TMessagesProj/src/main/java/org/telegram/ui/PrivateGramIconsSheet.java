@@ -199,7 +199,9 @@ public final class PrivateGramIconsSheet {
             setSelected(isSelected);
         }
 
-        void setSelected(boolean isSelected) {
+        @Override
+        public void setSelected(boolean isSelected) {
+            super.setSelected(isSelected);
             this.selected = isSelected;
             int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
             int baseCard = Theme.getColor(Theme.key_windowBackgroundWhite);
