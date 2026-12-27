@@ -3496,7 +3496,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             } else {
                 actionBar.setTitle(getString(R.string.SelectChat));
             }
-            actionBar.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+            actionBar.setBackgroundColor(getThemedColor(
+                    PrivateGramSettingsActivity.isOldTelegramUi() && !onlySelect && folderId == 0 && communityId == 0
+                            ? Theme.key_actionBarDefault
+                            : Theme.key_windowBackgroundWhite));
         } else {
             if (searchString != null || folderId != 0 || communityId != 0) {
                 actionBar.setBackButtonDrawable(backDrawable = new BackDrawable(false));
@@ -3896,7 +3899,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     } else if (onlySelect || folderId != 0 || communityId != 0) {
                         finishFragment();
                     } else if (PrivateGramSettingsActivity.isOldTelegramUi()) {
-                        showItemOptions(actionBar != null && actionBar.getBackButton() != null ? actionBar.getBackButton() : optionsItem);
+                        if (getParentActivity() instanceof LaunchActivity) {
+                            ((LaunchActivity) getParentActivity()).openClassicDrawer();
+                        } else {
+                            showItemOptions(actionBar != null && actionBar.getBackButton() != null ? actionBar.getBackButton() : optionsItem);
+                        }
                     }
                 } else if (id == 1) {
                     if (getParentActivity() == null) {
@@ -5396,7 +5403,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             actionBar.addView(avatarContainer, 0, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT, 0, 0, 40, 0));
             floatingButton3.imageView.setVisibility(View.INVISIBLE);
             actionBar.setOccupyStatusBar(false);
-            actionBar.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+            actionBar.setBackgroundColor(getThemedColor(
+                    PrivateGramSettingsActivity.isOldTelegramUi() && !onlySelect && folderId == 0 && communityId == 0
+                            ? Theme.key_actionBarDefault
+                            : Theme.key_windowBackgroundWhite));
             if (fragmentContextViewWrapper != null) {
                 AndroidUtilities.removeFromParent(fragmentContextViewWrapper);
             }
@@ -5428,6 +5438,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             FilesMigrationService.checkBottomSheet(this);
         }
         actionBar.setDrawBlurBackground(contentView);
+        if (PrivateGramSettingsActivity.isOldTelegramUi()) {
+            applyUiMode();
+        }
 
         rightSlidingDialogContainer = new RightSlidingDialogContainer(context) {
 
@@ -8877,7 +8890,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     public boolean storiesEnabled = true;
     private void updateStoriesPosting() {
-        final boolean storiesEnabled = getMessagesController().storiesEnabled();
+        final boolean storiesEnabled = !PrivateGramSettingsActivity.isOldTelegramUi() && getMessagesController().storiesEnabled();
         if (this.storiesEnabled != storiesEnabled) {
             updateFloatingButtonOffset();
             if (!this.storiesEnabled && storiesEnabled && storyHint != null) {
@@ -14529,12 +14542,56 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         hasMainTabs = !oldMode && rawMainTabs;
         additionNavigationBarHeight = hasMainTabs ? dp(MAIN_TABS_HEIGHT_WITH_MARGINS) : 0;
         additionFloatingButtonOffset = hasMainTabs ? dp(DialogsActivity.MAIN_TABS_HEIGHT + DialogsActivity.MAIN_TABS_MARGIN) : 0;
+        final boolean mainClassic = oldMode && !onlySelect && folderId == 0 && communityId == 0 && searchString == null;
         if (actionBar != null && !onlySelect && folderId == 0 && communityId == 0 && searchString == null) {
             actionBar.setBackButtonDrawable(oldMode ? new MenuDrawable() : null);
             actionBar.getTitlesContainer().setTranslationX(hasMainTabs ? dp(4) : 0);
+            if (mainClassic) {
+                int barColor = getThemedColor(Theme.key_actionBarDefault);
+                actionBarDefaultPaint.setColor(barColor);
+                actionBar.setBackgroundColor(barColor);
+                actionBar.setTitleColor(getThemedColor(Theme.key_actionBarDefaultTitle));
+                actionBar.setItemsColor(getThemedColor(Theme.key_actionBarDefaultIcon), false);
+                actionBar.setCastShadows(true);
+            } else {
+                actionBarDefaultPaint.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                actionBar.setBackgroundColor(Color.TRANSPARENT);
+                actionBar.setTitleColor(getThemedColor(hasMainTabs ? Theme.key_telegram_color_dialogsLogo : Theme.key_actionBarDefaultTitle));
+                actionBar.setItemsColor(getThemedColor(Theme.key_actionBarDefaultIcon), false);
+                actionBar.setCastShadows(false);
+            }
         }
+        if (searchItem != null && initialDialogsType != DIALOGS_TYPE_ADD_USERS_TO && !isArchive()) {
+            searchItem.setVisibility(mainClassic ? View.VISIBLE : View.GONE);
+        }
+        if (topBubblesFadeView != null) {
+            topBubblesFadeView.setVisibility(mainClassic ? View.GONE : View.VISIBLE);
+        }
+        if (floatingButtonStories != null && mainClassic) {
+            floatingButtonStories.setVisibility(View.GONE);
+        }
+        if (filterTabsView != null) {
+            if (mainClassic) {
+                filterTabsView.setBlurredBackground(null);
+                filterTabsView.setBackgroundColor(getThemedColor(Theme.key_actionBarDefault));
+                filterTabsView.setPadding(0, 0, 0, 0);
+            } else {
+                filterTabsView.setBackgroundColor(Color.TRANSPARENT);
+                filterTabsView.setPadding(0, dp(7), 0, dp(7));
+                if (iBlur3FactoryLiquidGlass != null) {
+                    BlurredBackgroundDrawable bg = iBlur3FactoryLiquidGlass.create(filterTabsView, BlurredBackgroundProviderImpl.topPanel(resourceProvider));
+                    bg.setRadius(dp(18));
+                    bg.setPadding(dp(6.666f));
+                    filterTabsView.setBlurredBackground(bg);
+                }
+            }
+        }
+        updateStoriesPosting();
         checkUi_chatListViewPaddingsBottom();
         updateFloatingButtonOffset();
+        if (fragmentView != null) {
+            fragmentView.invalidate();
+        }
     }
 
 }

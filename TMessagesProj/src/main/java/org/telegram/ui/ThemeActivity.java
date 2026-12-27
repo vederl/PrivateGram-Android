@@ -629,10 +629,6 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
         Collections.sort(defaultThemes, (o1, o2) -> Integer.compare(o1.sortIndex, o2.sortIndex));
 
         if (currentType == THEME_TYPE_THEMES_BROWSER) {
-            selectThemeHeaderRow = rowCount++; // TYPE_HEADER
-            themeListRow2 = rowCount++;
-            chatListInfoRow = rowCount++;
-
             themePreviewRow = rowCount++;
             themeHeaderRow = rowCount++;
             themeListRow = rowCount++;
@@ -644,6 +640,10 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                 themeAccentListRow = rowCount++;
             }
             bubbleRadiusInfoRow = rowCount++;
+
+            selectThemeHeaderRow = rowCount++; // TYPE_HEADER
+            themeListRow2 = rowCount++;
+            chatListInfoRow = rowCount++;
 
             Theme.ThemeInfo themeInfo = Theme.getCurrentTheme();
             Theme.ThemeAccent accent = themeInfo.getAccent(false);
@@ -2566,7 +2566,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                         headerCell.setText(getString("SETTINGS", R.string.SETTINGS));
                     } else if (position == themeHeaderRow) {
                         if (currentType == THEME_TYPE_THEMES_BROWSER) {
-                            headerCell.setText(getString("BuildMyOwnTheme", R.string.BuildMyOwnTheme));
+                            headerCell.setText("Темы оформления (включая MawGram)");
                         } else {
                             headerCell.setText(getString("ColorTheme", R.string.ColorTheme));
                         }

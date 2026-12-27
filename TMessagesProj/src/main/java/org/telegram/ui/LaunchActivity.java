@@ -555,6 +555,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         setupActionBarLayout();
         drawerLayoutContainer.setParentActionBarLayout(actionBarLayout);
         actionBarLayout.setDrawerLayoutContainer(drawerLayoutContainer);
+        classicDrawerOverlay = new ClassicDrawerOverlay(this);
+        drawerLayoutContainer.addView(classicDrawerOverlay, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         actionBarLayout.setFragmentStack(mainFragmentsStack);
         actionBarLayout.setFragmentStackChangedListener(() -> {
             checkSystemBarColors(true, false);
@@ -8784,7 +8786,27 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
     }
 
+    private ClassicDrawerOverlay classicDrawerOverlay;
+
+    public void openClassicDrawer() {
+        if (classicDrawerOverlay != null) {
+            classicDrawerOverlay.open(true);
+        }
+    }
+
+    public boolean closeClassicDrawer() {
+        if (classicDrawerOverlay != null && classicDrawerOverlay.isOpen()) {
+            classicDrawerOverlay.close(true);
+            return true;
+        }
+        return false;
+    }
+
     public boolean onBackPressed(boolean invoked) {
+        if (classicDrawerOverlay != null && classicDrawerOverlay.isOpen()) {
+            if (invoked) classicDrawerOverlay.close(true);
+            return false;
+        }
         if (FloatingDebugController.onBackPressed(invoked)) {
             return false;
         }

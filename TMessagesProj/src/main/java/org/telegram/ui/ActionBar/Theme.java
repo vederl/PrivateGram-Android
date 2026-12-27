@@ -4023,7 +4023,7 @@ public class Theme {
         themeInfo.previewBackgroundColor = 0xff101923;
         themeInfo.previewInColor = 0xb8232e3c;
         themeInfo.previewOutColor = 0xc42b5278;
-        themeInfo.sortIndex = 6;
+        themeInfo.sortIndex = 1;
         themeInfo.setAccentColorOptions(
                 new int[] { 0xFF6AB3F3, 0xFF5288C1, 0xFF8D78E3, 0xFF4AB5D3, 0xFFDE5E7E },
                 new int[] { 0xFF1C2B3B, 0xFF162436, 0xFF21182E, 0xFF11262D, 0xFF271822 },
@@ -4047,7 +4047,7 @@ public class Theme {
         themeInfo.previewBackgroundColor = 0xffdde9f7;
         themeInfo.previewInColor = 0xccffffff;
         themeInfo.previewOutColor = 0xcc3e95d6;
-        themeInfo.sortIndex = 7;
+        themeInfo.sortIndex = 2;
         themeInfo.setAccentColorOptions(
                 new int[] { 0xFF168ACD, 0xFF40A7E3, 0xFF6B5CE7, 0xFF2FA88F, 0xFFE0648B },
                 new int[] { 0xFFC7DDF3, 0xFFD0E7F7, 0xFFDFD8F7, 0xFFC8EDE4, 0xFFF5D6E2 },

@@ -2,17 +2,28 @@ package org.telegram.ui;
 
 import android.app.Activity;
 import android.content.Context;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.core.graphics.ColorUtils;
+
+import org.telegram.margelet.MargeletPlugins;
 import org.telegram.margelet.MargyYou;
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.AlertDialog;
-import org.telegram.ui.ActionBar.MenuDrawable;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Cells.AppIconsSelectorCell;
+import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.Components.UniversalFragment;
@@ -35,7 +46,7 @@ public class PrivateGramSettingsActivity extends UniversalFragment {
     private static final int ID_PROFILE_COLOR = 7;
     private static final int ID_UI_STYLE = 8;
     private static final int ID_MUSIC_PLAYER = 9;
-    private static final int ID_MAWGRAM_THEME = 10;
+    private static final int ID_THEMES = 10;
     private static final int ID_CHECK_UPDATE = 11;
     private static final int ID_SUPPORT = 5;
     private static final int ID_CHANNEL = 6;
@@ -87,22 +98,94 @@ public class PrivateGramSettingsActivity extends UniversalFragment {
     @Override
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         lastAdapter = adapter;
-        items.add(UItem.asHeader("Плагины и интерфейс"));
-        items.add(SettingsActivity.SettingCell.Factory.of(ID_PLUGINS, 0xFFF09F1B, 0xFFE18A11, R.drawable.settings_features, "Плагины (.plugin)", "Установить и управлять"));
-        items.add(SettingsActivity.SettingCell.Factory.of(ID_UI_STYLE, 0xFF7E57C2, 0xFF5E35B1, R.drawable.margy_ic_palette, "Стиль интерфейса", uiModeTitle(getUiMode())));
-        items.add(SettingsActivity.SettingCell.Factory.of(ID_MAWGRAM_THEME, 0xFF2B6CB0, 0xFF1A4971, R.drawable.margy_ic_palette, "Тема MawGram (прозрачная)", currentMawGramThemeLabel()));
-        items.add(SettingsActivity.SettingCell.Factory.of(ID_MUSIC_PLAYER, 0xFF009688, 0xFF00796B, R.drawable.margy_ic_library_music, "Музыкальный плеер", "Локальная музыка, плейлисты и текст"));
-        items.add(SettingsActivity.SettingCell.Factory.of(ID_SNOW, 0xFF3095F5, 0xFF1D7CE0, R.drawable.settings_chat, "Снежинки в интерфейсе", PrivateGramPlugins.isSnowEnabled() ? "Вкл" : "Выкл"));
-        items.add(SettingsActivity.SettingCell.Factory.of(ID_ICONS, 0xFF55CA47, 0xFF27B434, R.drawable.settings_account, "Иконка приложения", "AyuGram / PrivateGram"));
-        items.add(SettingsActivity.SettingCell.Factory.of(ID_CARD_STYLE, 0xFF75A5E8, 0xFF5887CE, R.drawable.settings_gram_24, "Стиль карточки Gram", "Цвет и стикеры из наборов"));
-        items.add(SettingsActivity.SettingCell.Factory.of(ID_PROFILE_COLOR, 0xFFE95C8F, 0xFFC43B74, R.drawable.settings_account, "Кастомизация профиля", "Цвет, фон, статус"));
+        Context ctx = getContext();
+        if (ctx != null) {
+            items.add(UItem.asCustom(buildBrandCard(ctx)));
+        }
+
+        int pyCount = MargeletPlugins.installed().size();
+        int cmdCount = PrivateGramPlugins.getPlugins(ctx).length();
+        items.add(UItem.asHeader("Плагины и автоматизация"));
+        items.add(SettingsActivity.SettingCell.Factory.of(
+                ID_PLUGINS, 0xFFF09F1B, 0xFFE18A11, R.drawable.settings_features,
+                "Плагины и команды",
+                "Python (.plugin): " + pyCount + " · Команд (.pgplug): " + cmdCount));
+
+        items.add(UItem.asHeader("Внешний вид и темы"));
+        items.add(SettingsActivity.SettingCell.Factory.of(
+                ID_THEMES, 0xFF2B6CB0, 0xFF1A4971, R.drawable.msg_colors,
+                "Темы с предпросмотром",
+                currentThemeLabel() + " · включая MawGram"));
+        items.add(SettingsActivity.SettingCell.Factory.of(
+                ID_UI_STYLE, 0xFF7E57C2, 0xFF5E35B1, R.drawable.margy_ic_palette,
+                "Стиль интерфейса", uiModeTitle(getUiMode())));
+        items.add(SettingsActivity.SettingCell.Factory.of(
+                ID_ICONS, 0xFF55CA47, 0xFF27B434, R.drawable.settings_account,
+                "Иконка приложения",
+                "Выбрана: " + PrivateGramIconsSheet.getCurrentIconTitle()));
+        items.add(SettingsActivity.SettingCell.Factory.of(
+                ID_CARD_STYLE, 0xFF75A5E8, 0xFF5887CE, R.drawable.settings_gram_24,
+                "Стиль карточки Gram", "Цвет и стикеры из наборов"));
+        items.add(SettingsActivity.SettingCell.Factory.of(
+                ID_PROFILE_COLOR, 0xFFE95C8F, 0xFFC43B74, R.drawable.settings_account,
+                "Кастомизация профиля", "Цвет, фон, статус"));
+        items.add(SettingsActivity.SettingCell.Factory.of(
+                ID_SNOW, 0xFF3095F5, 0xFF1D7CE0, R.drawable.settings_chat,
+                "Снежинки в интерфейсе", PrivateGramPlugins.isSnowEnabled() ? "Включены" : "Выключены"));
 
         items.add(UItem.asShadow(null));
-        items.add(UItem.asHeader("PrivateGram"));
-        items.add(SettingsActivity.SettingCell.Factory.of(ID_CHECK_UPDATE, 0xFF3095F5, 0xFF1D7CE0, R.drawable.msg_download, "Проверить обновление", "Текущая версия v1.4"));
-        items.add(SettingsActivity.SettingCell.Factory.of(ID_SUPPORT, 0xFF1EA362, 0xFF0B8548, R.drawable.settings_ask, "Поддержка", "@vederl"));
-        items.add(SettingsActivity.SettingCell.Factory.of(ID_CHANNEL, 0xFF3095F5, 0xFF1D7CE0, R.drawable.settings_channel, "Telegram канал", "@privategram_officiall"));
-        items.add(UItem.asShadow("PrivateGram v1.4 — FakeTLS без VPN, MawGram Glass, плагины, плеер и ИИ"));
+        items.add(UItem.asHeader("Инструменты и PrivateGram"));
+        items.add(SettingsActivity.SettingCell.Factory.of(
+                ID_MUSIC_PLAYER, 0xFF009688, 0xFF00796B, R.drawable.margy_ic_library_music,
+                "Музыкальный плеер", "Локальная музыка, плейлисты и текст"));
+        items.add(SettingsActivity.SettingCell.Factory.of(
+                ID_CHECK_UPDATE, 0xFF3095F5, 0xFF1D7CE0, R.drawable.msg_download,
+                "Проверить обновление", "Текущая версия v1.4.1"));
+        items.add(SettingsActivity.SettingCell.Factory.of(
+                ID_SUPPORT, 0xFF1EA362, 0xFF0B8548, R.drawable.settings_ask,
+                "Поддержка", "@vederl"));
+        items.add(SettingsActivity.SettingCell.Factory.of(
+                ID_CHANNEL, 0xFF3095F5, 0xFF1D7CE0, R.drawable.settings_channel,
+                "Telegram канал", "@privategram_officiall"));
+        items.add(UItem.asShadow("PrivateGram v1.4.1 — FakeTLS :8443 / :2398, живые темы, плагины и классический режим"));
+    }
+
+    private View buildBrandCard(Context ctx) {
+        LinearLayout card = new LinearLayout(ctx);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(AndroidUtilities.dp(18), AndroidUtilities.dp(14), AndroidUtilities.dp(18), AndroidUtilities.dp(14));
+        card.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+
+        LauncherIconController.LauncherIcon activeIcon = PrivateGramIconsSheet.getCurrentIcon();
+        AppIconsSelectorCell.AdaptiveIconImageView iconView = new AppIconsSelectorCell.AdaptiveIconImageView(ctx);
+        iconView.setPadding(AndroidUtilities.dp(4));
+        GradientDrawable iconBg = new GradientDrawable();
+        iconBg.setCornerRadius(AndroidUtilities.dp(14));
+        iconBg.setColor(Color.WHITE);
+        iconView.setBackground(iconBg);
+        iconView.setImageResource(activeIcon.background);
+        iconView.setForeground(activeIcon.foreground);
+        card.addView(iconView, LayoutHelper.createLinear(52, 52, Gravity.CENTER_VERTICAL, 0, 0, 14, 0));
+
+        LinearLayout col = new LinearLayout(ctx);
+        col.setOrientation(LinearLayout.VERTICAL);
+
+        TextView title = new TextView(ctx);
+        title.setText("PrivateGram v1.4.1");
+        title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);
+        title.setTypeface(AndroidUtilities.bold());
+        title.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+
+        TextView sub = new TextView(ctx);
+        sub.setText(uiModeTitle(getUiMode()) + " · " + currentThemeLabel());
+        sub.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+        sub.setTextColor(ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText3), 230));
+
+        col.addView(title, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+        col.addView(sub, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
+        card.addView(col, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
+        return card;
     }
 
     @Override
@@ -116,8 +199,8 @@ public class PrivateGramSettingsActivity extends UniversalFragment {
             case ID_UI_STYLE:
                 if (act != null) showUiModePicker(act);
                 break;
-            case ID_MAWGRAM_THEME:
-                if (act != null) showMawGramThemePicker(act);
+            case ID_THEMES:
+                presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_THEMES_BROWSER));
                 break;
             case ID_CHECK_UPDATE:
                 if (act != null) {
@@ -137,7 +220,11 @@ public class PrivateGramSettingsActivity extends UniversalFragment {
                 }
                 break;
             case ID_ICONS:
-                if (act != null) showIconPicker(act);
+                if (act != null) {
+                    PrivateGramIconsSheet.show(act, () -> {
+                        if (lastAdapter != null) lastAdapter.update(true);
+                    });
+                }
                 break;
             case ID_CARD_STYLE:
                 if (act != null) PrivateGramWalletHelper.showCustomizeDialog(act, null);
@@ -159,33 +246,9 @@ public class PrivateGramSettingsActivity extends UniversalFragment {
         return false;
     }
 
-    private static String currentMawGramThemeLabel() {
+    private static String currentThemeLabel() {
         Theme.ThemeInfo cur = Theme.getCurrentTheme();
-        if (cur != null && ("MawGram Glass".equals(cur.name) || "MawGram Clear".equals(cur.name))) {
-            return cur.name;
-        }
-        return "Включить стекло";
-    }
-
-    private void showMawGramThemePicker(Activity act) {
-        String[] options = new String[]{
-                "MawGram Glass (Тёмная прозрачная)",
-                "MawGram Clear (Светлая прозрачная)"
-        };
-        AlertDialog.Builder b = new AlertDialog.Builder(act);
-        b.setTitle("Тема MawGram");
-        b.setItems(options, (d, which) -> {
-            String key = which == 0 ? "MawGram Glass" : "MawGram Clear";
-            Theme.ThemeInfo info = Theme.getTheme(key);
-            if (info != null) {
-                Theme.applyTheme(info, which == 0);
-                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
-                Toast.makeText(act, "Применена тема: " + key, Toast.LENGTH_SHORT).show();
-                if (lastAdapter != null) lastAdapter.update(true);
-            }
-        });
-        b.setNegativeButton(LocaleController.getString(R.string.Close), null);
-        b.show();
+        return cur != null ? cur.getName() : "Classic";
     }
 
     private void showUiModePicker(Activity act) {
@@ -193,7 +256,7 @@ public class PrivateGramSettingsActivity extends UniversalFragment {
         String[] options = new String[]{
                 (cur == UI_MODE_M3 ? "[Активен] " : "") + "M3 Expressive (Material You)",
                 (cur == UI_MODE_REGULAR ? "[Активен] " : "") + "Обычный Telegram (нижние вкладки)",
-                (cur == UI_MODE_OLD ? "[Активен] " : "") + "Старый Telegram (без нижней панели)"
+                (cur == UI_MODE_OLD ? "[Активен] " : "") + "Старый Telegram (цветная шапка и меню слева)"
         };
         AlertDialog.Builder b = new AlertDialog.Builder(act);
         b.setTitle("Стиль интерфейса");
@@ -203,25 +266,6 @@ public class PrivateGramSettingsActivity extends UniversalFragment {
             if (lastAdapter != null) lastAdapter.update(true);
         });
         b.setNegativeButton(LocaleController.getString(R.string.Close), null);
-        b.show();
-    }
-
-    private void showIconPicker(Activity act) {
-        LauncherIconController.LauncherIcon[] icons = LauncherIconController.LauncherIcon.values();
-        String[] titles = new String[icons.length];
-        for (int i = 0; i < icons.length; i++) {
-            String title = LocaleController.getString(icons[i].title);
-            if (LauncherIconController.isEnabled(icons[i])) {
-                title = "[Активна] " + title;
-            }
-            titles[i] = title;
-        }
-        AlertDialog.Builder b = new AlertDialog.Builder(act);
-        b.setTitle("Выбор иконки приложения");
-        b.setItems(titles, (d, which) -> {
-            LauncherIconController.setIcon(icons[which]);
-            Toast.makeText(act, "Иконка изменена!", Toast.LENGTH_SHORT).show();
-        });
         b.show();
     }
 }

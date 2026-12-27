@@ -3400,7 +3400,8 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                 return;
             }
             if (isSectionItem.run(view)) {
-                outRect.left = outRect.right = padding;
+                final boolean classicFlat = org.telegram.ui.PrivateGramSettingsActivity.isOldTelegramUi();
+                outRect.left = outRect.right = classicFlat ? 0 : padding;
                 // Material You рисует плашку каждой строки сам: свой сплошной фон
                 // строки закрыл бы зазоры между ними
                 if (org.telegram.margelet.MargyYou.on() && view.getBackground() instanceof android.graphics.drawable.ColorDrawable) {
@@ -3409,7 +3410,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
                 final ViewHolder viewHolder = parent.getChildViewHolder(view);
                 final Adapter adapter = parent.getAdapter();
-                if (viewHolder != null && adapter != null) {
+                if (!classicFlat && viewHolder != null && adapter != null) {
                     final int position = viewHolder.getAdapterPosition();
                     if (position != RecyclerView.NO_POSITION) {
                         final boolean first = position == 0;
@@ -3489,6 +3490,11 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     }
     public void drawSectionsBackgrounds(Canvas canvas) {
         if (drawSectionBackground == null) return;
+        if (org.telegram.ui.PrivateGramSettingsActivity.isOldTelegramUi()) {
+            AndroidUtilities.rectTmp.set(0, 0, getWidth(), getHeight());
+            drawSectionBackground.run(canvas, AndroidUtilities.rectTmp, 0f, 0f, 1f);
+            return;
+        }
         if (org.telegram.margelet.MargyYou.on() && sectionsItemDecoration != null && (forcedSections == null || forcedSections.isEmpty())) {
             drawSegments(canvas);
             return;
