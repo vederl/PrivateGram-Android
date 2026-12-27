@@ -13,6 +13,7 @@ import android.widget.Toast;
 
 import androidx.core.graphics.ColorUtils;
 
+import org.telegram.margelet.MargeletConfig;
 import org.telegram.margelet.MargeletPlugins;
 import org.telegram.margelet.MargyYou;
 import org.telegram.messenger.AndroidUtilities;

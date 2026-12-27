@@ -234,7 +234,7 @@ public class MargeletPluginsActivity extends BaseFragment {
             presentFragment(new MargeletPluginConsoleActivity());
         } else if (item.id == ID_DOCS) {
             Browser.openUrl(getContext(), MargeletConfig.pluginsDocsUrl());
-        } else if (item.id >= ID_PLUGIN && item.id < ID_CMD_ITEM) {
+        } else if (item.id >= ID_PLUGIN && item.id < ID_STORE) {
             open(plugin(item.id), view, x);
         }
     }
@@ -528,7 +528,7 @@ public class MargeletPluginsActivity extends BaseFragment {
 
     @Override
     public void onInsets(int left, int top, int right, int bottom) {
-        for (UniversalRecyclerView list : new UniversalRecyclerView[]{mineView, commandsView, storeView}) {
+        for (UniversalRecyclerView list : new UniversalRecyclerView[]{mineView, storeView}) {
             if (list == null) continue;
             list.setPadding(list.getPaddingLeft(), list.getPaddingTop(), list.getPaddingRight(), bottom);
             list.setClipToPadding(false);
