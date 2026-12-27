@@ -104,12 +104,11 @@ public class PrivateGramSettingsActivity extends UniversalFragment {
         }
 
         int pyCount = MargeletPlugins.installed().size();
-        int cmdCount = PrivateGramPlugins.getPlugins(ctx).length();
         items.add(UItem.asHeader("Плагины и автоматизация"));
         items.add(SettingsActivity.SettingCell.Factory.of(
                 ID_PLUGINS, 0xFFF09F1B, 0xFFE18A11, R.drawable.settings_features,
-                "Плагины и команды",
-                "Python (.plugin): " + pyCount + " · Команд (.pgplug): " + cmdCount));
+                "Плагины (.plugin)",
+                "Установлено: " + pyCount + (MargeletConfig.pluginsEnabled() ? " · движок включён" : " · выключен")));
 
         items.add(UItem.asHeader("Внешний вид и темы"));
         items.add(SettingsActivity.SettingCell.Factory.of(
@@ -147,7 +146,7 @@ public class PrivateGramSettingsActivity extends UniversalFragment {
         items.add(SettingsActivity.SettingCell.Factory.of(
                 ID_CHANNEL, 0xFF3095F5, 0xFF1D7CE0, R.drawable.settings_channel,
                 "Официальный канал", "@privategram_officiall"));
-        items.add(UItem.asShadow("PrivateGram v1.4.1 — FakeTLS :8443 / :2398, живые темы, плагины и классический режим"));
+        items.add(UItem.asShadow("PrivateGram v1.4.1 — FakeTLS :8443 / :2398, живые темы, плагины .plugin и классический режим"));
     }
 
     private View buildBrandCard(Context ctx) {

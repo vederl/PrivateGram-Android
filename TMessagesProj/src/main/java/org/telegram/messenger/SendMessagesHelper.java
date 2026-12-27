@@ -4499,9 +4499,6 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         if (peer == 0) {
             return;
         }
-        if (message != null && org.telegram.ui.PrivateGramPlugins.handleOutgoingCommand(currentAccount, peer, message)) {
-            return;
-        }
         if (richMessage != null && DialogObject.isEncryptedDialog(peer)) {
             return;
         }

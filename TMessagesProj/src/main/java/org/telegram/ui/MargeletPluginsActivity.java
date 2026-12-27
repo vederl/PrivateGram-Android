@@ -56,11 +56,6 @@ public class MargeletPluginsActivity extends BaseFragment {
     private static final int ID_HOOKS = 7;
     private static final int ID_STORE_OPEN = 8;
     private static final int ID_TEMPLATE = 9;
-    private static final int ID_CMD_PRESET = 20;
-    private static final int ID_CMD_ADD = 21;
-    private static final int ID_CMD_EXPORT = 22;
-    private static final int ID_CMD_IMPORT = 23;
-    private static final int ID_CMD_ITEM = 500;
     /** Строки самих плагинов идут отсюда и дальше, по одному номеру на плагин. */
     private static final int ID_PLUGIN = 100;
     /** То же для строк магазина. */
@@ -69,8 +64,7 @@ public class MargeletPluginsActivity extends BaseFragment {
     private static final int PICK_FILE = 4831;
 
     private static final int TAB_MINE = 0;
-    private static final int TAB_COMMANDS = 1;
-    private static final int TAB_STORE = 2;
+    private static final int TAB_STORE = 1;
 
     private List<MargeletPlugins.Plugin> plugins = new ArrayList<>();
 
@@ -88,7 +82,6 @@ public class MargeletPluginsActivity extends BaseFragment {
     private ViewPagerFixed pager;
     private ViewPagerFixed.TabsView tabsView;
     private UniversalRecyclerView mineView;
-    private UniversalRecyclerView commandsView;
     private UniversalRecyclerView storeView;
 
     /** Что лежит в канале. Пусто и «ещё не спросили» — разное, отсюда два поля. */
@@ -144,7 +137,7 @@ public class MargeletPluginsActivity extends BaseFragment {
     private class Pages extends ViewPagerFixed.Adapter {
         @Override
         public int getItemCount() {
-            return 3;
+            return 2;
         }
 
         @Override
@@ -155,14 +148,6 @@ public class MargeletPluginsActivity extends BaseFragment {
                         MargeletPluginsActivity.this::clickStore, null);
                 storeView.setSections();
                 return storeView;
-            }
-            if (viewType == TAB_COMMANDS) {
-                commandsView = new UniversalRecyclerView(MargeletPluginsActivity.this,
-                        MargeletPluginsActivity.this::fillCommands,
-                        MargeletPluginsActivity.this::clickCommands,
-                        MargeletPluginsActivity.this::longClickCommands);
-                commandsView.setSections();
-                return commandsView;
             }
             mineView = new UniversalRecyclerView(MargeletPluginsActivity.this,
                     MargeletPluginsActivity.this::fillMine,
@@ -186,9 +171,6 @@ public class MargeletPluginsActivity extends BaseFragment {
 
         @Override
         public CharSequence getItemTitle(int position) {
-            if (position == TAB_COMMANDS) {
-                return "Команды";
-            }
             return LocaleController.getString(position == TAB_STORE
                     ? R.string.MargeletStoreTab : R.string.MargeletPluginsMineTab);
         }
@@ -197,9 +179,6 @@ public class MargeletPluginsActivity extends BaseFragment {
     private void refresh() {
         if (mineView != null && mineView.adapter != null) {
             mineView.adapter.update(true);
-        }
-        if (commandsView != null && commandsView.adapter != null) {
-            commandsView.adapter.update(true);
         }
         if (storeView != null && storeView.adapter != null) {
             storeView.adapter.update(true);
@@ -239,7 +218,7 @@ public class MargeletPluginsActivity extends BaseFragment {
                 LocaleController.getString(R.string.MargeletPluginConsole), null));
         items.add(MargyRowCell.Factory.of(ID_DOCS, R.drawable.margy_ic_menu_book,
                 LocaleController.getString(R.string.MargeletPluginDocs), null));
-        items.add(UItem.asShadow("Удерживайте строку плагина для просмотра разрешений и удаления. Быстрые команды (.calc, .roll, .info, .pypy) настраиваются во вкладке «Команды»."));
+        items.add(UItem.asShadow("Удерживайте строку плагина для просмотра разрешений и удаления. Поддерживаются Python-плагины формата .plugin."));
     }
 
     private void clickMine(UItem item, View view, Integer position, Float x, Float y) {
@@ -287,79 +266,8 @@ public class MargeletPluginsActivity extends BaseFragment {
         }
     }
 
-    // --- вкладка «команды (.pgplug)» ---
-
-    private void fillCommands(ArrayList<UItem> items, UniversalAdapter adapter) {
-        org.json.JSONArray arr = PrivateGramPlugins.getPlugins(getContext());
-        items.add(UItem.asHeader("Активные команды в чатах (" + arr.length() + ")"));
-        if (arr.length() == 0) {
-            items.add(UItem.asShadow("Команд пока нет. Добавьте готовый пресет или свой JSON ниже."));
-        } else {
-            for (int i = 0; i < arr.length(); i++) {
-                org.json.JSONObject obj = arr.optJSONObject(i);
-                if (obj == null) continue;
-                String name = obj.optString("name", obj.optString("command", "Команда"));
-                String cmd = obj.optString("command", "");
-                String action = obj.optString("action", "send_text");
-                boolean on = obj.optBoolean("enabled", true);
-                items.add(MargyRowCell.Factory.check(
-                        ID_CMD_ITEM + i,
-                        R.drawable.margy_ic_terminal,
-                        name,
-                        cmd + " · действие: " + action,
-                        on));
-            }
-        }
-        items.add(UItem.asShadow(null));
-        items.add(UItem.asHeader("Управление .pgplug"));
-        items.add(MargyRowCell.Factory.of(ID_CMD_PRESET, R.drawable.margy_ic_extension,
-                "Добавить готовый пресет (.calc, .flip, .time, .hash, .fetch, .roll)", null));
-        items.add(MargyRowCell.Factory.of(ID_CMD_ADD, R.drawable.margy_ic_upload_file,
-                "Создать команду (.pgplug JSON)", null));
-        items.add(MargyRowCell.Factory.of(ID_CMD_EXPORT, R.drawable.msg_copy,
-                "Экспорт команд в буфер обмена", null));
-        items.add(MargyRowCell.Factory.of(ID_CMD_IMPORT, R.drawable.msg_download,
-                "Импорт команд из буфера обмена", null));
-        items.add(UItem.asShadow("Нажмите на команду для переключения Вкл/Выкл. Удерживайте, чтобы редактировать JSON или удалить."));
-    }
-
-    private void clickCommands(UItem item, View view, Integer position, Float x, Float y) {
-        Context ctx = getContext();
-        if (ctx == null) return;
-        if (item.id == ID_CMD_PRESET) {
-            PrivateGramPlugins.showPresetPicker(ctx, this::refresh);
-        } else if (item.id == ID_CMD_ADD) {
-            PrivateGramPlugins.showAddPluginDialog(ctx, this::refresh);
-        } else if (item.id == ID_CMD_EXPORT) {
-            PrivateGramPlugins.exportToClipboard(ctx);
-        } else if (item.id == ID_CMD_IMPORT) {
-            PrivateGramPlugins.importFromClipboard(ctx, this::refresh);
-        } else if (item.id >= ID_CMD_ITEM && item.id < ID_STORE) {
-            int idx = item.id - ID_CMD_ITEM;
-            org.json.JSONArray arr = PrivateGramPlugins.getPlugins(ctx);
-            org.json.JSONObject obj = arr.optJSONObject(idx);
-            if (obj != null) {
-                try {
-                    boolean next = !obj.optBoolean("enabled", true);
-                    obj.put("enabled", next);
-                    PrivateGramPlugins.savePlugins(ctx, arr);
-                    refresh();
-                } catch (Exception ignored) {}
-            }
-        }
-    }
-
-    private boolean longClickCommands(UItem item, View view, Integer position, Float x, Float y) {
-        Context ctx = getContext();
-        if (ctx != null && item.id >= ID_CMD_ITEM && item.id < ID_STORE) {
-            PrivateGramPlugins.showCommandDetailsDialog(ctx, item.id - ID_CMD_ITEM, this::refresh);
-            return true;
-        }
-        return false;
-    }
-
     private boolean longClickMine(UItem item, View view, Integer position, Float x, Float y) {
-        if (item.id >= ID_PLUGIN && item.id < ID_CMD_ITEM) {
+        if (item.id >= ID_PLUGIN && item.id < ID_STORE) {
             about(plugin(item.id));
             return true;
         }
