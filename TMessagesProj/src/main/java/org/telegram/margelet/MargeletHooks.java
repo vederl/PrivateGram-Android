@@ -814,8 +814,17 @@ public class MargeletHooks {
             try {
                 int account = UserConfig.selectedAccount;
                 org.telegram.messenger.MessagesController mc = org.telegram.messenger.MessagesController.getInstance(account);
-                org.telegram.messenger.MessageObject msgObj = mc.dialogMessage.get(dialogId);
-                org.telegram.tgnet.TLRPC.Message msg = msgObj != null && msgObj.getId() == msgId ? msgObj.messageOwner : null;
+                ArrayList<MessageObject> msgs = mc.dialogMessage.get(dialogId);
+                org.telegram.tgnet.TLRPC.Message msg = null;
+                if (msgs != null) {
+                    for (int i = 0; i < msgs.size(); i++) {
+                        MessageObject m = msgs.get(i);
+                        if (m != null && m.getId() == msgId) {
+                            msg = m.messageOwner;
+                            break;
+                        }
+                    }
+                }
                 if (msg == null) {
                     msg = new org.telegram.tgnet.TLRPC.TL_message();
                     msg.id = msgId;
@@ -823,7 +832,7 @@ public class MargeletHooks {
                 }
                 org.telegram.messenger.SendMessagesHelper.getInstance(account).editMessage(
                         new org.telegram.messenger.MessageObject(account, msg, false, false),
-                        text, null, null, null, null, null, false, false, 0, null);
+                        text, true, null, null, 0, 0);
             } catch (Throwable t) {
                 FileLog.e(t);
             }
@@ -837,9 +846,8 @@ public class MargeletHooks {
                 int account = UserConfig.selectedAccount;
                 ArrayList<Integer> list = new ArrayList<>(ids.length);
                 for (int id : ids) list.add(id);
-                long channelId = dialogId < -1000000000L ? -dialogId : 0;
                 org.telegram.messenger.MessagesController.getInstance(account)
-                        .deleteMessages(list, null, null, dialogId, true, 0, false, 0L, null, false, false, false);
+                        .deleteMessages(list, null, null, dialogId, 0, true, 0);
             } catch (Throwable t) {
                 FileLog.e(t);
             }
