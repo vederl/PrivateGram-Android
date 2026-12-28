@@ -2080,54 +2080,90 @@ void ConnectionsManager::applyServerConfig(std::string host, uint32_t port, bool
             // file/media references to dc 2..5 still connect. Map both the regular and
             // the download/media address to the single host:port, then lock so
             // help.getConfig can't override it.
-            serverOptionsLocked = true;
             const std::string fakeTlsSecret = std::string("\xee", 1) + "PrivateGramTLS26" + "cdn.jsdelivr.net";
-            for (int dcId = 1; dcId <= 5; dcId++) {
-                Datacenter *dc = getDatacenterWithId(dcId);
-                if (dc == nullptr) {
-                    dc = new Datacenter(instanceNum, dcId);
-                    datacenters[dcId] = dc;
-                }
-                std::vector<TcpAddress> addrs;
-                if (host == "91.217.81.141") {
-                    addrs.emplace_back(host, 8443, TcpAddressFlagStatic, fakeTlsSecret);
-                    addrs.emplace_back(host, port, TcpAddressFlagStatic, "");
-                    addrs.emplace_back(host, 443, TcpAddressFlagStatic, fakeTlsSecret);
-                } else {
-                    addrs.emplace_back(host, port, 0, "");
-                }
-                std::vector<TcpAddress> downloadAddrs;
-                if (host == "91.217.81.141") {
-                    downloadAddrs.emplace_back(host, 8443, TcpAddressFlagDownload | TcpAddressFlagStatic, fakeTlsSecret);
-                    downloadAddrs.emplace_back(host, port, TcpAddressFlagDownload | TcpAddressFlagStatic, "");
-                    downloadAddrs.emplace_back(host, 443, TcpAddressFlagDownload | TcpAddressFlagStatic, fakeTlsSecret);
-                } else {
-                    downloadAddrs.emplace_back(host, port, TcpAddressFlagDownload, "");
-                }
-                std::vector<TcpAddress> emptyIpv6;
-                dc->suspendConnections(true);
-                if (resetKeys) {
-                    dc->clearAuthKey(HandshakeTypeAll);
-                }
-                dc->replaceAddresses(addrs, 0);          // regular ipv4
-                dc->replaceAddresses(emptyIpv6, 1);      // clear stale ipv6
-                dc->replaceAddresses(downloadAddrs, 2);  // download/media ipv4 -> same host
-                dc->replaceAddresses(emptyIpv6, 3);      // clear stale download ipv6
-                dc->resetAddressAndPortNum();
-                dc->recreateSessions(HandshakeTypeAll);
+            std::vector<TcpAddress> addrs;
+            std::vector<TcpAddress> downloadAddrs;
+            if (host == "91.217.81.141") {
+                addrs.emplace_back(host, 8443, TcpAddressFlagStatic, fakeTlsSecret);
+                addrs.emplace_back(host, port, TcpAddressFlagStatic, "");
+                addrs.emplace_back(host, 443, TcpAddressFlagStatic, fakeTlsSecret);
+                downloadAddrs.emplace_back(host, 8443, TcpAddressFlagDownload | TcpAddressFlagStatic, fakeTlsSecret);
+                downloadAddrs.emplace_back(host, port, TcpAddressFlagDownload | TcpAddressFlagStatic, "");
+                downloadAddrs.emplace_back(host, 443, TcpAddressFlagDownload | TcpAddressFlagStatic, fakeTlsSecret);
+            } else {
+                addrs.emplace_back(host, port, 0, "");
+                downloadAddrs.emplace_back(host, port, TcpAddressFlagDownload, "");
             }
-            ipStrategy = USE_IPV4_ONLY;
-            currentDatacenterId = (mainDcId > 0) ? mainDcId : 1;
+
+            uint32_t targetDcId = (mainDcId > 0) ? mainDcId : 1;
+            bool alreadyConfigured = !resetKeys && serverOptionsLocked && currentDatacenterId == targetDcId && customPublicKey == pemKey;
+            if (alreadyConfigured) {
+                for (int dcId = 1; dcId <= 5; dcId++) {
+                    Datacenter *dc = getDatacenterWithId(dcId);
+                    if (dc == nullptr || dc->addressesIpv4.size() != addrs.size() || dc->addressesIpv4Download.size() != downloadAddrs.size()
+                            || !dc->addressesIpv6.empty() || !dc->addressesIpv6Download.empty()) {
+                        alreadyConfigured = false;
+                        break;
+                    }
+                    for (size_t i = 0; i < addrs.size(); i++) {
+                        if (dc->addressesIpv4[i].address != addrs[i].address || dc->addressesIpv4[i].port != addrs[i].port || dc->addressesIpv4[i].secret != addrs[i].secret) {
+                            alreadyConfigured = false;
+                            break;
+                        }
+                    }
+                    if (!alreadyConfigured) {
+                        break;
+                    }
+                }
+            }
+
+            serverOptionsLocked = true;
+            if (!alreadyConfigured) {
+                for (int dcId = 1; dcId <= 5; dcId++) {
+                    Datacenter *dc = getDatacenterWithId(dcId);
+                    if (dc == nullptr) {
+                        dc = new Datacenter(instanceNum, dcId);
+                        datacenters[dcId] = dc;
+                    }
+                    std::vector<TcpAddress> emptyIpv6;
+                    dc->suspendConnections(true);
+                    if (resetKeys) {
+                        dc->clearAuthKey(HandshakeTypeAll);
+                    }
+                    dc->replaceAddresses(addrs, 0);          // regular ipv4
+                    dc->replaceAddresses(emptyIpv6, 1);      // clear stale ipv6
+                    dc->replaceAddresses(downloadAddrs, 2);  // download/media ipv4 -> same host
+                    dc->replaceAddresses(emptyIpv6, 3);      // clear stale download ipv6
+                    dc->resetAddressAndPortNum();
+                    dc->recreateSessions(HandshakeTypeAll);
+                }
+                ipStrategy = USE_IPV4_ONLY;
+                currentDatacenterId = targetDcId;
+            }
         }
         movingToDatacenterId = DEFAULT_DATACENTER_ID;
         saveConfig();
 
-        // 3. Reconnect on the current DC if it has no key yet.
+        // 3. Reconnect on the current DC: handshake if no key yet, or ensure generic/push socket connects immediately.
         Datacenter *cur = getDatacenterWithId(currentDatacenterId);
-        if (cur != nullptr && !cur->hasAuthKey(ConnectionTypeGeneric, 0) && !cur->isHandshakingAny()) {
-            cur->clearServerSalts(false);
-            cur->clearServerSalts(true);
-            cur->beginHandshake(HandshakeTypeAll, true);
+        if (cur != nullptr) {
+            if (!cur->hasAuthKey(ConnectionTypeGeneric, 0) && !cur->isHandshakingAny()) {
+                cur->clearServerSalts(false);
+                cur->clearServerSalts(true);
+                cur->beginHandshake(HandshakeTypeAll, true);
+            } else if (cur->hasAuthKey(ConnectionTypeGeneric, 0) && networkAvailable && !networkPaused) {
+                Connection *conn = cur->getGenericConnection(true, 0);
+                if (conn != nullptr && conn->getConnectionToken() == 0) {
+                    conn->connect();
+                }
+                if (currentUserId != 0 && pushConnectionEnabled) {
+                    Connection *pushConn = cur->getPushConnection(true);
+                    if (pushConn != nullptr) {
+                        pushConn->setSessionId(pushSessionId);
+                        sendPing(cur, true);
+                    }
+                }
+            }
         }
         // 4. Telegram: refresh the full multi-DC table (download/media endpoints and
         //    address alternates for every DC) so media on non-home DCs loads.
@@ -4119,6 +4155,18 @@ void ConnectionsManager::resumeNetwork(bool partial) {
                     datacenter.second->createGenericMediaConnection()->connect();
                 }
             }
+            if (networkAvailable) {
+                Datacenter *cur = getDatacenterWithId(currentDatacenterId);
+                if (cur != nullptr && cur->hasAuthKey(ConnectionTypeGeneric, 0)) {
+                    Connection *conn = cur->getGenericConnection(true, 0);
+                    if (conn != nullptr && conn->getConnectionToken() == 0) {
+                        conn->connect();
+                    }
+                    if (!partial) {
+                        sendPing(cur, false);
+                    }
+                }
+            }
         }
     });
 }
@@ -4146,6 +4194,14 @@ void ConnectionsManager::setNetworkAvailable(bool value, int32_t type, bool slow
                 } else if (datacenter.second->isHandshaking(true)) {
                     datacenter.second->createGenericMediaConnection()->connect();
                 }
+            }
+            Datacenter *cur = getDatacenterWithId(currentDatacenterId);
+            if (cur != nullptr && cur->hasAuthKey(ConnectionTypeGeneric, 0) && !networkPaused) {
+                Connection *conn = cur->getGenericConnection(true, 0);
+                if (conn != nullptr && conn->getConnectionToken() == 0) {
+                    conn->connect();
+                }
+                sendPing(cur, false);
             }
         }
         if (delegate != nullptr) {
