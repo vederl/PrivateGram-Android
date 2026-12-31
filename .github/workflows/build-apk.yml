@@ -1,4 +1,4 @@
-name: Build PrivateGram APK
+name: Build PrivateMoon APK
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    name: Assemble PrivateGram APK
+    name: Assemble PrivateMoon APK
     runs-on: ubuntu-24.04
     timeout-minutes: 150
 
@@ -89,13 +89,13 @@ jobs:
               -keyalg RSA \
               -keysize 2048 \
               -validity 10000 \
-              -dname "CN=PrivateGram,O=PrivateGram,C=US"
+              -dname "CN=PrivateMoon,O=PrivateMoon,C=US"
             echo "SIGN_PASS=android" >> $GITHUB_ENV
             echo "SIGN_ALIAS=androiddebugkey" >> $GITHUB_ENV
             echo "SIGN_KEY_PASS=android" >> $GITHUB_ENV
           fi
 
-      - name: Build PrivateGram APK
+      - name: Build PrivateMoon APK
         id: build
         run: |
           export ANDROID_HOME=$HOME/android-sdk
@@ -127,6 +127,6 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: PrivateGram-debug-apk
+          name: PrivateMoon-debug-apk
           path: TMessagesProj_App/build/outputs/apk/afat/debug/*.apk
           if-no-files-found: warn

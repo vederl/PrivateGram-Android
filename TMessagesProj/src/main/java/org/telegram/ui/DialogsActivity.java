@@ -7060,6 +7060,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (searchViewPager != null) {
             searchViewPager.onResume();
         }
+        if (!onlySelect && folderId == 0) {
+            showNewYear2027GreetingIfNeeded();
+        }
         final boolean tosAccepted;
         if (!afterSignup) {
             tosAccepted = getUserConfig().unacceptedTermsOfService == null;
@@ -14591,6 +14594,89 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         updateFloatingButtonOffset();
         if (fragmentView != null) {
             fragmentView.invalidate();
+        }
+    }
+
+
+    private void showNewYear2027GreetingIfNeeded() {
+        try {
+            android.app.Activity act = getParentActivity();
+            if (act == null || act.isFinishing()) return;
+            android.content.SharedPreferences prefs = act.getSharedPreferences("pm_ny2027", android.content.Context.MODE_PRIVATE);
+            if (prefs.getBoolean("shown", false)) return;
+            prefs.edit().putBoolean("shown", true).apply();
+
+            android.app.Dialog dialog = new android.app.Dialog(act);
+            if (dialog.getWindow() != null) {
+                dialog.getWindow().requestFeature(android.view.Window.FEATURE_NO_TITLE);
+                dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+            }
+            android.widget.LinearLayout card = new android.widget.LinearLayout(act);
+            card.setOrientation(android.widget.LinearLayout.VERTICAL);
+            card.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+            int p24 = AndroidUtilities.dp(24);
+            int p16 = AndroidUtilities.dp(16);
+            card.setPadding(p24, p24, p24, p24);
+            android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+            bg.setColor(0xEE101728);
+            bg.setCornerRadius(AndroidUtilities.dp(26));
+            bg.setStroke(AndroidUtilities.dp(1), 0x44FFFFFF);
+            card.setBackground(bg);
+
+            android.widget.TextView moon = new android.widget.TextView(act);
+            moon.setText("\uD83C\uDF19");
+            moon.setTextSize(38);
+            moon.setGravity(android.view.Gravity.CENTER);
+            card.addView(moon);
+
+            android.widget.TextView badge = new android.widget.TextView(act);
+            badge.setText("2027 \u00B7 PRIVATEMOON");
+            badge.setTextSize(11);
+            badge.setTextColor(0xFF93C5FD);
+            badge.setTypeface(AndroidUtilities.bold());
+            badge.setPadding(0, AndroidUtilities.dp(8), 0, AndroidUtilities.dp(6));
+            card.addView(badge);
+
+            android.widget.TextView title = new android.widget.TextView(act);
+            title.setText("\u0421 \u041D\u043E\u0432\u044B\u043C 2027 \u0433\u043E\u0434\u043E\u043C!");
+            title.setTextSize(21);
+            title.setTextColor(0xFFFFFFFF);
+            title.setTypeface(AndroidUtilities.bold());
+            title.setGravity(android.view.Gravity.CENTER);
+            card.addView(title);
+
+            android.widget.TextView msg = new android.widget.TextView(act);
+            msg.setText("\u0414\u043E\u0431\u0440\u043E \u043F\u043E\u0436\u0430\u043B\u043E\u0432\u0430\u0442\u044C \u0432 PrivateMoon! \u041F\u0443\u0441\u0442\u044C \u044D\u0442\u043E\u0442 \u0433\u043E\u0434 \u043F\u0440\u0438\u043D\u0435\u0441\u0451\u0442 \u0442\u0435\u043F\u043B\u043E, \u0443\u044E\u0442 \u0438 \u0442\u043E\u043B\u044C\u043A\u043E \u0434\u043E\u0431\u0440\u044B\u0435 \u043D\u043E\u0432\u043E\u0441\u0442\u0438 \u2728");
+            msg.setTextSize(14);
+            msg.setTextColor(0xCCFFFFFF);
+            msg.setGravity(android.view.Gravity.CENTER);
+            msg.setPadding(0, AndroidUtilities.dp(10), 0, AndroidUtilities.dp(20));
+            card.addView(msg);
+
+            android.widget.TextView btn = new android.widget.TextView(act);
+            btn.setText("\u041D\u0430\u0447\u0430\u0442\u044C \u043E\u0431\u0449\u0435\u043D\u0438\u0435");
+            btn.setTextSize(15);
+            btn.setTextColor(0xFF0B1120);
+            btn.setTypeface(AndroidUtilities.bold());
+            btn.setGravity(android.view.Gravity.CENTER);
+            btn.setPadding(p24, AndroidUtilities.dp(12), p24, AndroidUtilities.dp(12));
+            android.graphics.drawable.GradientDrawable btnBg = new android.graphics.drawable.GradientDrawable();
+            btnBg.setColor(0xFF93C5FD);
+            btnBg.setCornerRadius(AndroidUtilities.dp(14));
+            btn.setBackground(btnBg);
+            btn.setOnClickListener(v -> dialog.dismiss());
+            card.addView(btn, new android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+            ));
+
+            card.setAlpha(0f);
+            card.setScaleX(0.92f);
+            card.setScaleY(0.92f);
+            dialog.setContentView(card);
+            dialog.show();
+            card.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(320).start();
+        } catch (Throwable ignore) {
         }
     }
 

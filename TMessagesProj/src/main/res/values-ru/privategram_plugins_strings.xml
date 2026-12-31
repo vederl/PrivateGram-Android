@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="MargeletExteraAbout">«%1$s» написан под exteraGram. PrivateGram умеет его принять: питон там и тут один и тот же, в одном и том же телеграме, поэтому файл едет почти как есть.</string>
+    <string name="MargeletExteraAbout">«%1$s» написан под exteraGram. PrivateMoon умеет его принять: питон там и тут один и тот же, в одном и том же телеграме, поэтому файл едет почти как есть.</string>
     <string name="MargeletExteraConvert">Принять</string>
     <string name="MargeletExteraMissing">Чего здесь не будет:</string>
     <string name="MargeletExteraTitle">Плагин из exteraGram</string>
-    <string name="MargeletExteraUnknownModule">модуль %1$s — у PrivateGram его нет</string>
+    <string name="MargeletExteraUnknownModule">модуль %1$s — у PrivateMoon его нет</string>
     <string name="MargyPluginsMasterShort">Вместе с хуками. Ставьте только проверенные</string>
     <string name="MargyHooksBrokeShort">Прошлый запуск упал, хуки выключены</string>
     <string name="MargyPluginInstallShort">Файл .marp или .plugin</string>
@@ -29,7 +29,7 @@
     <string name="MargeletPlugins">Плагины</string>
     <string name="MargeletPluginsMineTab">Свои</string>
     <string name="MargeletStoreTab">Магазин</string>
-    <string name="MargeletStoreAbout">Плагины из @margelet_marps. Их выкладывает и проверяет автор PrivateGram.</string>
+    <string name="MargeletStoreAbout">Плагины из @margelet_marps. Их выкладывает и проверяет автор PrivateMoon.</string>
     <string name="MargeletStoreEmpty">В канале пока пусто.</string>
     <string name="MargeletStoreFailed">Не удалось прочитать канал. Дело в связи, а не в том, что там пусто.</string>
     <string name="MargeletStoreInstalled">Уже установлено, версия %1$s</string>
@@ -53,8 +53,8 @@
     <string name="MargeletPluginAlreadyRestart">Та версия, что уже работает, доработает до перезапуска приложения.</string>
     <string name="MargeletPluginUpdateOk">Заменить</string>
     <string name="MargeletPluginInstallAndRun">Поставить и включить</string>
-    <string name="MargeletPluginTooOld">Плагину нужен PrivateGram %1$s или новее. У вас %2$s.</string>
-    <string name="MargeletPluginsRestart">Перезапустить PrivateGram</string>
+    <string name="MargeletPluginTooOld">Плагину нужен PrivateMoon %1$s или новее. У вас %2$s.</string>
+    <string name="MargeletPluginsRestart">Перезапустить PrivateMoon</string>
     <string name="MargeletPluginsRestartAbout">Включение и выключение плагинов срабатывает после перезапуска.</string>
     <string name="MargeletPluginNoSettings">Настраивать в этом плагине нечего.</string>
     <string name="MargeletPluginViewSource">Посмотреть архив</string>

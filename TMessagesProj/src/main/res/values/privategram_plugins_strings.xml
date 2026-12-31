@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="MargeletExteraAbout">«%1$s» is written for exteraGram. PrivateGram can take it in: the Python is the same one, in the same Telegram, so the file goes over almost as it is.</string>
+    <string name="MargeletExteraAbout">«%1$s» is written for exteraGram. PrivateMoon can take it in: the Python is the same one, in the same Telegram, so the file goes over almost as it is.</string>
     <string name="MargeletExteraConvert">Take it in</string>
     <string name="MargeletExteraMissing">What will not work here:</string>
     <string name="MargeletExteraTitle">A plugin from exteraGram</string>
-    <string name="MargeletExteraUnknownModule">module %1$s — PrivateGram does not have it</string>
+    <string name="MargeletExteraUnknownModule">module %1$s — PrivateMoon does not have it</string>
     <string name="MargyPluginsMasterShort">Hooks included. Install only what you trust</string>
     <string name="MargyHooksBrokeShort">Last launch crashed, hooks are off</string>
     <string name="MargyPluginInstallShort">A .marp or .plugin file</string>
@@ -29,7 +29,7 @@
     <string name="MargeletPlugins">Plugins</string>
     <string name="MargeletPluginsMineTab">Mine</string>
     <string name="MargeletStoreTab">Store</string>
-    <string name="MargeletStoreAbout">Plugins from @margelet_marps, posted and checked by the PrivateGram author.</string>
+    <string name="MargeletStoreAbout">Plugins from @margelet_marps, posted and checked by the PrivateMoon author.</string>
     <string name="MargeletStoreEmpty">Nothing in the channel yet.</string>
     <string name="MargeletStoreFailed">Could not read the channel. It is the connection, not an empty channel.</string>
     <string name="MargeletStoreInstalled">Installed, version %1$s</string>
@@ -53,8 +53,8 @@
     <string name="MargeletPluginAlreadyRestart">The version already running keeps running until the app is restarted.</string>
     <string name="MargeletPluginUpdateOk">Replace</string>
     <string name="MargeletPluginInstallAndRun">Install and run</string>
-    <string name="MargeletPluginTooOld">This plugin needs PrivateGram %1$s or newer. You have %2$s.</string>
-    <string name="MargeletPluginsRestart">Restart PrivateGram</string>
+    <string name="MargeletPluginTooOld">This plugin needs PrivateMoon %1$s or newer. You have %2$s.</string>
+    <string name="MargeletPluginsRestart">Restart PrivateMoon</string>
     <string name="MargeletPluginsRestartAbout">Turning plugins on or off takes effect after a restart.</string>
     <string name="MargeletPluginNoSettings">This plugin has nothing to set up.</string>
     <string name="MargeletPluginViewSource">View the archive</string>
